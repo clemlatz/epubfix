@@ -1,0 +1,24 @@
+{
+  "name": "epubfix",
+  "version": "0.1.0",
+  "description": "French typography correction tool for EPUB files",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "epubfix": "./cli.js"
+  },
+  "scripts": {
+    "test": "node --test 'test/**/*.js'"
+  },
+  "files": [
+    "cli.js",
+    "src/",
+    "vendor/"
+  ],
+  "dependencies": {
+    "@smoores/epub": "^0.1.9",
+    "linkedom": "^0.18.13"
+  }
+}
