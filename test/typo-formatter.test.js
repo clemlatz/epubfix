@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { formatTypography, formatWithCounts } = require("../src/typo-formatter.js");
+const { TextFormatter } = require("../vendor/grammalecte/textformatter.js");
 
 test("formatTypography converts a straight apostrophe to a typographic one", () => {
   assert.equal(formatTypography("l'arbre est grand"), "l’arbre est grand");
@@ -35,4 +36,24 @@ test("formatWithCounts returns an empty counts object when nothing needs correct
   const { text, counts } = formatWithCounts("Rien à corriger ici.");
   assert.equal(text, "Rien à corriger ici.");
   assert.deepEqual(counts, {});
+});
+
+test("formatWithCounts does not strip leading/trailing whitespace (start_of_paragraph / end_of_paragraph disabled)", () => {
+  // The vendored formatter alone WOULD strip this whitespace, because
+  // start_of_paragraph/end_of_paragraph assume they see a whole paragraph.
+  const formatter = new TextFormatter();
+  const [rawText] = formatter.formatTextRuleCount(" leading and trailing ", "start_of_paragraph");
+  const [rawText2] = formatter.formatTextRuleCount(rawText, "end_of_paragraph");
+  assert.equal(rawText2, "leading and trailing");
+
+  // Our per-node pipeline must NOT apply these rules: whitespace at the
+  // boundary of a text node may be significant (e.g. the node is one of
+  // several siblings split by inline markup like <em>), so stripping it
+  // would corrupt the reassembled paragraph.
+  const { text, counts } = formatWithCounts(" leading and trailing ");
+  assert.equal(text, " leading and trailing ");
+  assert.equal(counts.start_of_paragraph, undefined);
+  assert.equal(counts.end_of_paragraph, undefined);
+  assert.ok(!Object.prototype.hasOwnProperty.call(counts, "start_of_paragraph"));
+  assert.ok(!Object.prototype.hasOwnProperty.call(counts, "end_of_paragraph"));
 });

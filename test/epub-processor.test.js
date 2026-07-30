@@ -16,7 +16,7 @@ const CHAPTER_XHTML = `<?xml version="1.0" encoding="UTF-8"?>
   </body>
 </html>`;
 
-async function createFixtureEpub(dir) {
+async function createFixtureEpub(dir, xhtml = CHAPTER_XHTML) {
   const epub = await Epub.create({
     title: "Fixture",
     language: new Intl.Locale("fr-FR"),
@@ -27,7 +27,7 @@ async function createFixtureEpub(dir) {
     href: "XHTML/chapter-1.xhtml",
     mediaType: "application/xhtml+xml",
   };
-  await epub.addManifestItem(manifestItem, CHAPTER_XHTML, "utf-8");
+  await epub.addManifestItem(manifestItem, xhtml, "utf-8");
   await epub.addSpineItem(manifestItem.id);
   const fixturePath = path.join(dir, "fixture.epub");
   await epub.writeToFile(fixturePath);
@@ -69,4 +69,43 @@ test("applyAndSave writes an epub whose spine content is corrected", async (t) =
   const paragraphText = document.querySelector("p").textContent;
 
   assert.equal(paragraphText, "Il a dit “bonjour” hier !");
+});
+
+const INLINE_MARKUP_XHTML = `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head><title>Fixture</title></head>
+  <body>
+    <p>Il a dit <em>bonjour</em> hier, non ?</p>
+  </body>
+</html>`;
+
+test("applyAndSave does not merge words across inline markup boundaries (start_of_paragraph/end_of_paragraph regression)", async (t) => {
+  // Regression test: the pipeline runs formatWithCounts() per DOM text node,
+  // not per whole paragraph. A <p> containing an <em> is split by the DOM
+  // into three text nodes: "Il a dit ", "bonjour", " hier, non ?". If the
+  // vendored start_of_paragraph/end_of_paragraph rules were applied to each
+  // node, they would strip the trailing/leading space of "Il a dit " and
+  // " hier, non ?", corrupting the reassembled text into
+  // "Il a ditbonjourhier, non ?".
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createFixtureEpub(dir, INLINE_MARKUP_XHTML);
+  const analysis = await analyzeEpub(fixturePath);
+  const outputPath = path.join(dir, "fixture_fixed.epub");
+
+  await applyAndSave(analysis, outputPath);
+  await analysis.epub.close();
+
+  const reopened = await Epub.from(outputPath);
+  const [item] = await reopened.getSpineItems();
+  const xhtml = await reopened.readItemContents(item.id, "utf-8");
+  await reopened.close();
+
+  const document = new DOMParser().parseFromString(xhtml, "application/xhtml+xml");
+  const paragraphText = document.querySelector("p").textContent;
+
+  assert.equal(paragraphText, "Il a dit bonjour hier, non ?");
+  assert.ok(paragraphText.includes("dit bonjour"));
+  assert.ok(paragraphText.includes("bonjour hier"));
 });
