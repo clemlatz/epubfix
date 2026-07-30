@@ -1,6 +1,14 @@
 "use strict";
 
-const SKIPPED_TAGS = new Set(["script", "style"]);
+const SKIPPED_TAGS = new Set([
+  "script",
+  "style",
+  "pre",
+  "code",
+  "kbd",
+  "samp",
+  "tt",
+]);
 
 function walkTextNodes(root, visit) {
   for (const child of [...root.childNodes]) {
