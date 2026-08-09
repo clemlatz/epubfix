@@ -28,7 +28,7 @@ Les espaces insécables et fines insécables, invisibles à l'écran, sont rendu
 
 ### `ts_units` — Espacement des unités
 
-insère un point médian (`·`) entre une grandeur composée et son unité (N·m, W·h, Pa·s…). *(exemple fictif)*
+insère un point médian (`·`) entre une grandeur composée et son unité (N·m, W·h, Pa·s…).
 
 ```diff
 - …it un couple de 10 N.m sur la charnière.
@@ -46,7 +46,7 @@ réduit toute séquence de plusieurs espaces (normales ou insécables) à une se
 
 ### `before_punctuation` — Espace avant la ponctuation
 
-supprime l'espace indûment placée avant une virgule ou des points de suspension. *(exemple fictif)*
+supprime l'espace indûment placée avant une virgule ou des points de suspension.
 
 ```diff
 - Vous avez raison , mon ami.
@@ -55,7 +55,7 @@ supprime l'espace indûment placée avant une virgule ou des points de suspensio
 
 ### `within_parenthesis` — Espaces à l'intérieur des parenthèses
 
-supprime les espaces juste après « ( » et juste avant « ) ». *(exemple fictif)*
+supprime les espaces juste après « ( » et juste avant « ) ».
 
 ```diff
 - Il partit ( sans un mot ) pour L…
@@ -64,7 +64,7 @@ supprime les espaces juste après « ( » et juste avant « ) ». *(exemple fict
 
 ### `within_square_brackets` — Espaces à l'intérieur des crochets
 
-idem, pour « [ » et « ] ». *(exemple fictif)*
+idem, pour « [ » et « ] ».
 
 ```diff
 - Le mousquetaire [ d'Artagnan ] dégaina…
@@ -73,7 +73,7 @@ idem, pour « [ » et « ] ». *(exemple fictif)*
 
 ### `within_quotation_marks` — Espaces à l'intérieur des guillemets anglais
 
-supprime les espaces juste après « “ » et juste avant « ” ». *(exemple fictif)*
+supprime les espaces juste après « “ » et juste avant « ” ».
 
 ```diff
 - “ Touchez du bois ” mu…
@@ -100,7 +100,7 @@ normalise en espace insécable l'espace de part et d'autre des guillemets franç
 
 ### `nbsp_within_numbers` — Espace insécable dans les nombres
 
-normalise en espace insécable classique l'espace fine insécable séparant les groupes de chiffres d'un nombre. *(exemple fictif)*
+normalise en espace insécable classique l'espace fine insécable séparant les groupes de chiffres d'un nombre.
 
 ```diff
 - …cardinal comptait 20‸000 hommes.
@@ -109,7 +109,7 @@ normalise en espace insécable classique l'espace fine insécable séparant les 
 
 ### `nbsp_before_symbol` — Espace insécable avant un symbole
 
-insère une espace insécable avant `% ‰ € $ £ ¥ ° Ω ℃`. *(exemple fictif)*
+insère une espace insécable avant `% ‰ € $ £ ¥ ° Ω ℃`.
 
 ```diff
 - Il perdit 50% de sa fortune au j…
@@ -127,7 +127,7 @@ insère une espace insécable entre une valeur numérique et son unité (km, kg,
 
 ### `nbsp_repair` — Réparation des espaces insécables
 
-supprime l'espace parasite entre une parenthèse/un crochet ouvrant et une ponctuation collée juste derrière. Exemple isolé : dans le pipeline complet cette règle ne se déclenche pratiquement jamais, car `within_parenthesis`/`within_square_brackets` ont déjà nettoyé cette espace avant qu'elle n'intervienne. *(exemple fictif)*
+supprime l'espace parasite entre une parenthèse/un crochet ouvrant et une ponctuation collée juste derrière. Exemple isolé : dans le pipeline complet cette règle ne se déclenche pratiquement jamais, car `within_parenthesis`/`within_square_brackets` ont déjà nettoyé cette espace avant qu'elle n'intervienne.
 
 ```diff
 - Quelle audace ( !) s'écria Porthos.
@@ -154,7 +154,7 @@ ajoute l'espace manquante après un tiret isolé utilisé en incise.
 
 ### `add_space_repair` — Réparation des espaces manquantes
 
-corrige un artefact d'espacement très spécifique hérité du moteur Grammalecte (motif `DnT,` suivi d'un mot collé) ; ce motif ne se rencontre pas dans une prose ordinaire. *(exemple fictif)*
+corrige un artefact d'espacement très spécifique hérité du moteur Grammalecte (motif `DnT,` suivi d'un mot collé) ; ce motif ne se rencontre pas dans une prose ordinaire.
 
 ```diff
 - DnT, w tomba en désuétude…
@@ -163,7 +163,7 @@ corrige un artefact d'espacement très spécifique hérité du moteur Grammalect
 
 ### `ts_apostrophe` — Apostrophe typographique
 
-remplace l'apostrophe droite (`'`) par l'apostrophe courbe (`’`) après `d l n j m t s c ç` ou des mots comme `qu`, `jusqu`, `aujourd`. *(exemple fictif)*
+remplace l'apostrophe droite (`'`) par l'apostrophe courbe (`’`) après `d l n j m t s c ç` ou des mots comme `qu`, `jusqu`, `aujourd`.
 
 ```diff
 - D'Artagnan n'aime pas …
@@ -172,7 +172,7 @@ remplace l'apostrophe droite (`'`) par l'apostrophe courbe (`’`) après `d l n
 
 ### `ts_ellipsis` — Points de suspension
 
-remplace `...` par le caractère unique `…`. *(exemple fictif)*
+remplace `...` par le caractère unique `…`.
 
 ```diff
 - Attendez... dit Athos.
@@ -199,7 +199,7 @@ remplace le tiret de dialogue en début de ligne par un tiret cadratin (`—`).
 
 ### `ts_quotation_marks` — Guillemets typographiques
 
-remplace les guillemets droits (`"..."`) par des guillemets français (`« ... »`). Cette règle fait partie des limitations connues (voir plus bas). *(exemple fictif)*
+remplace les guillemets droits (`"..."`) par des guillemets français (`« ... »`). Cette règle fait partie des limitations connues (voir plus bas).
 
 ```diff
 - "Touchez du bois" mur…
@@ -208,7 +208,7 @@ remplace les guillemets droits (`"..."`) par des guillemets français (`« ... �
 
 ### `ts_spell` — Corrections orthotypographiques
 
-corrige des graphies figées comme `coeur` → `cœur`, `Etat` → `État`, `etre` → `être`, etc. *(exemple fictif)*
+corrige des graphies figées comme `coeur` → `cœur`, `Etat` → `État`, `etre` → `être`, etc.
 
 ```diff
 - Il sentait son coeur battre plus vite.
@@ -226,7 +226,7 @@ normalise `2ème` en `2e` (sans mise en exposant).
 
 ### `etc` — Abréviation « etc. »
 
-normalise `etc...` en `etc.`. *(exemple fictif)*
+normalise `etc...` en `etc.`.
 
 ```diff
 - …n, viande, pain, etc…
@@ -235,7 +235,7 @@ normalise `etc...` en `etc.`. *(exemple fictif)*
 
 ### `missing_hyphens` — Trait d'union manquant
 
-ajoute le trait d'union dans des tournures figées (`quatre-vingt`, `dit-il`, `ci-joint`, `vis-à-vis`, `week-end`…). *(exemple fictif)*
+ajoute le trait d'union dans des tournures figées (`quatre-vingt`, `dit-il`, `ci-joint`, `vis-à-vis`, `week-end`…).
 
 ```diff
 - Viendra t’il affronter Rochefo…
@@ -244,7 +244,7 @@ ajoute le trait d'union dans des tournures figées (`quatre-vingt`, `dit-il`, `c
 
 ### `ma_word` — Correction de mot composé
 
-remplace l'espace par une apostrophe typographique dans des mots comme `quoiqu`, `lorsqu`, `puisqu`, `aujourd`, `quelqu`, `entr`… *(exemple fictif)*
+remplace l'espace par une apostrophe typographique dans des mots comme `quoiqu`, `lorsqu`, `puisqu`, `aujourd`, `quelqu`, `entr`…
 
 ```diff
 - Quoiqu il fût blessé, Athos…
