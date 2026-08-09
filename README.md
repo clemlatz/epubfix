@@ -260,6 +260,17 @@ répare un trou de la règle `nbsp_before_punctuation` de Grammalecte, qui n'ins
 + http‿://fr. groups. yahoo…
 ```
 
+### `paragraph_spacing` — Espacement de paragraphe doublé
+
+corrige les règles CSS de paragraphe (`<p>`) dont les marges `margin-top` et `margin-bottom` sont toutes deux non nulles : sur les moteurs de rendu qui ne fusionnent pas les marges verticales adjacentes (Apple Books, notamment), cela double visuellement l'espacement entre les paragraphes. La marge du haut est mise à `0`, en conservant celle du bas.
+
+```diff
+- .calibre1 { margin-bottom: 1em; margin-top: 1em; }
++ .calibre1 { margin-bottom: 1em; margin-top: 0; }
+```
+
+Seules les règles dont le sélecteur ne cible, dans tout le livre, que des éléments `<p>` sont corrigées (une classe partagée avec un autre type d'élément est ignorée), et les règles à l'intérieur d'un bloc `@media` ne sont jamais modifiées.
+
 ## Limitations connues
 
 Les règles typographiques sont appliquées à chaque nœud de texte du DOM indépendamment, pas à un paragraphe entier à la fois. Plusieurs règles activées par défaut s'appuient sur des ancres regex `^`/`$` (avec le flag multiligne), qui correspondent donc au début/à la fin d'un nœud de texte plutôt qu'au début/à la fin du paragraphe réel. Cela peut mal se comporter dans deux situations :
@@ -268,6 +279,8 @@ Les règles typographiques sont appliquées à chaque nœud de texte du DOM ind�
 - **Retours à la ligne à l'intérieur d'un même nœud de texte** : le XHTML des éditeurs est souvent découpé à une colonne fixe, si bien qu'un retour à la ligne littéral dans la source peut produire la même correspondance `^`/`$` en plein milieu d'un paragraphe, sans aucun balisage en ligne impliqué. En pratique, c'est sans doute le déclencheur le plus fréquent des deux.
 
 Quatre règles sont concernées : `ts_m_dash_start`, `ts_quotation_marks`, `ma_word`, et la sous-règle `^Ci (joint|dessous|contre|devant|avant|après|incluse|gît|gisent)` de `missing_hyphens`. `start_of_paragraph` et `end_of_paragraph` sont désactivées entièrement, car elles souffrent de la même cause racine de façon plus grave (fusion ou suppression d'espaces sur tout un paragraphe plutôt qu'un simple mot mal corrigé). Les quatre règles restantes constituent une limitation connue et acceptée pour cette v1, pas un bug à signaler.
+
+La détection des règles CSS de `paragraph_spacing` ne comprend pas les commentaires (`/* … */`) ni les chaînes de caractères : une accolade présente dans l'un ou l'autre peut désynchroniser le repérage des règles. En pratique, cela se traduit soit par l'ignorance silencieuse de tout le fichier CSS concerné, soit par la correction (sans risque, mais inutile) d'une règle commentée.
 
 ## Développement
 

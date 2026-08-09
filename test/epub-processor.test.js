@@ -109,3 +109,55 @@ test("applyAndSave does not merge words across inline markup boundaries (start_o
   assert.ok(paragraphText.includes("dit bonjour"));
   assert.ok(paragraphText.includes("bonjour hier"));
 });
+
+test("analyzeEpub also reports and fixes doubled paragraph-spacing CSS rules", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const epub = await Epub.create({
+    title: "Fixture",
+    language: new Intl.Locale("fr-FR"),
+    identifier: randomUUID(),
+  });
+  await epub.addManifestItem(
+    { id: "style", href: "Styles/style.css", mediaType: "text/css" },
+    ".calibre1 { margin-top: 1em; margin-bottom: 1em; }",
+    "utf-8",
+  );
+  const manifestItem = {
+    id: "chapter-1",
+    href: "XHTML/chapter-1.xhtml",
+    mediaType: "application/xhtml+xml",
+  };
+  await epub.addManifestItem(
+    manifestItem,
+    `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <body>
+    <p class="calibre1">Un paragraphe.</p>
+  </body>
+</html>`,
+    "utf-8",
+  );
+  await epub.addSpineItem(manifestItem.id);
+  const fixturePath = path.join(dir, "fixture.epub");
+  await epub.writeToFile(fixturePath);
+  await epub.close();
+
+  const analysis = await analyzeEpub(fixturePath);
+  t.after(() => analysis.epub.close());
+
+  assert.equal(analysis.totalCounts.paragraph_spacing, 1);
+  assert.ok(analysis.examples.paragraph_spacing);
+
+  const outputPath = path.join(dir, "fixture_fixed.epub");
+  await applyAndSave(analysis, outputPath);
+
+  const reopened = await Epub.from(outputPath);
+  const css = await reopened.readItemContents("style", "utf-8");
+  await reopened.close();
+
+  assert.match(css, /margin-top: 0/);
+  assert.match(css, /margin-bottom: 1em/);
+});
+
