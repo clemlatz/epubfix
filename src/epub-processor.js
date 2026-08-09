@@ -4,6 +4,8 @@ const { Epub } = require("@smoores/epub");
 const { DOMParser } = require("linkedom");
 const { walkTextNodes } = require("./html-text-walker.js");
 const { formatWithCounts } = require("./typo-formatter.js");
+const { analyzeCssSpacing } = require("./css-spacing-fixer.js");
+const { selectorMatchesOnlyP } = require("./css-selector-scope.js");
 
 const XHTML_MEDIA_TYPE = "application/xhtml+xml";
 
@@ -43,7 +45,22 @@ async function analyzeEpub(inputPath) {
     perItem.push({ id: item.id, document, replacements });
   }
 
-  return { epub, perItem, totalCounts, examples };
+  const documents = perItem.map(({ document }) => document);
+  const cssResult = await analyzeCssSpacing(epub, (selector) =>
+    selectorMatchesOnlyP(selector, documents),
+  );
+  if (cssResult.count > 0) {
+    totalCounts.paragraph_spacing = cssResult.count;
+    examples.paragraph_spacing = cssResult.example;
+  }
+
+  return {
+    epub,
+    perItem,
+    totalCounts,
+    examples,
+    cssReplacements: cssResult.replacements,
+  };
 }
 
 async function applyAndSave(analysis, outputPath) {
@@ -54,6 +71,10 @@ async function applyAndSave(analysis, outputPath) {
       node.data = text;
     }
     await analysis.epub.writeItemContents(id, document.toString(), "utf-8");
+  }
+
+  for (const { id, text } of analysis.cssReplacements) {
+    await analysis.epub.writeItemContents(id, text, "utf-8");
   }
 
   await analysis.epub.writeToFile(outputPath);

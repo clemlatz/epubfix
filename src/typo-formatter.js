@@ -179,6 +179,7 @@ const RULE_LABELS = {
   ma_1letter_lowercase: "Lettre isolée en minuscule",
   ma_1letter_uppercase: "Lettre isolée en majuscule",
   nbsp_glued_punctuation: "Espace insécable avant une ponctuation collée",
+  paragraph_spacing: "Espacement de paragraphe doublé",
 };
 
 function labelForRule(ruleName) {
