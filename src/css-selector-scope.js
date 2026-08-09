@@ -25,4 +25,26 @@ function selectorMatchesOnlyP(selector, documents) {
   return matchedAny;
 }
 
-module.exports = { selectorMatchesOnlyP };
+// Whether `selector` matches at least one <p> element across `documents`.
+// Unlike selectorMatchesOnlyP, a match against a non-<p> element elsewhere
+// doesn't disqualify it - this is used to detect whether a book uses
+// text-indent ANYWHERE on its paragraphs, not to scope a single rule to
+// paragraphs exclusively.
+function selectorMatchesAnyP(selector, documents) {
+  for (const document of documents) {
+    let matches;
+    try {
+      matches = document.querySelectorAll(selector);
+    } catch {
+      continue;
+    }
+
+    for (const element of matches) {
+      if (element.localName === "p") return true;
+    }
+  }
+
+  return false;
+}
+
+module.exports = { selectorMatchesOnlyP, selectorMatchesAnyP };
