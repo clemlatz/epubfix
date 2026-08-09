@@ -46,22 +46,19 @@ async function analyzeEpub(inputPath) {
   }
 
   const documents = perItem.map(({ document }) => document);
-  const cssResult = await analyzeCssSpacing(
+  const paragraphIndentConversion = await analyzeCssSpacing(
     epub,
     (selector) => selectorMatchesOnlyP(selector, documents),
     (selector) => selectorMatchesAnyP(selector, documents),
   );
-  if (cssResult.count > 0) {
-    totalCounts.paragraph_spacing = cssResult.count;
-    examples.paragraph_spacing = cssResult.example;
-  }
 
   return {
     epub,
     perItem,
     totalCounts,
     examples,
-    cssReplacements: cssResult.replacements,
+    cssReplacements: [],
+    paragraphIndentConversion,
   };
 }
 
