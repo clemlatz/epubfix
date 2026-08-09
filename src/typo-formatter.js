@@ -59,11 +59,23 @@ function extractSnippet(oldText, newText) {
   const from = Math.max(0, start - SNIPPET_CONTEXT);
   const toOld = Math.min(oldText.length, endOld + SNIPPET_CONTEXT);
   const toNew = Math.min(newText.length, endNew + SNIPPET_CONTEXT);
-  const leadingEllipsis = from > 0 ? "…" : "";
+  const leadingEllipsis = from > 0;
 
   return {
-    before: `${leadingEllipsis}${oldText.slice(from, toOld)}${toOld < oldText.length ? "…" : ""}`,
-    after: `${leadingEllipsis}${newText.slice(from, toNew)}${toNew < newText.length ? "…" : ""}`,
+    before: {
+      prefix: oldText.slice(from, start),
+      changed: oldText.slice(start, endOld),
+      suffix: oldText.slice(endOld, toOld),
+      leadingEllipsis,
+      trailingEllipsis: toOld < oldText.length,
+    },
+    after: {
+      prefix: newText.slice(from, start),
+      changed: newText.slice(start, endNew),
+      suffix: newText.slice(endNew, toNew),
+      leadingEllipsis,
+      trailingEllipsis: toNew < newText.length,
+    },
   };
 }
 

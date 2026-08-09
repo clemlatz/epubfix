@@ -22,6 +22,22 @@ function visualizeSpaces(str) {
   return str.replace(/ /g, "‿").replace(/ /g, "‸");
 }
 
+const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
+
+function paint(str, colorCode) {
+  if (!useColor || str === "") return str;
+  return `\x1b[${colorCode}m${str}\x1b[0m`;
+}
+
+function formatSnippet(part, colorCode) {
+  const prefix = visualizeSpaces(part.prefix);
+  const changed = paint(visualizeSpaces(part.changed), colorCode);
+  const suffix = visualizeSpaces(part.suffix);
+  const leading = part.leadingEllipsis ? "…" : "";
+  const trailing = part.trailingEllipsis ? "…" : "";
+  return `${leading}${prefix}${changed}${suffix}${trailing}`;
+}
+
 function confirm(question) {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -72,8 +88,8 @@ async function main(argv) {
       console.log(`  ${labelForRule(rule)}: ${count}`);
       const example = analysis.examples[rule];
       if (example) {
-        console.log(`    avant : ${visualizeSpaces(example.before)}`);
-        console.log(`    après : ${visualizeSpaces(example.after)}`);
+        console.log(`    avant : ${formatSnippet(example.before, "31")}`);
+        console.log(`    après : ${formatSnippet(example.after, "32")}`);
       }
     }
 
