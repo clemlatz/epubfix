@@ -120,7 +120,7 @@ test("analyzeParagraphIndentCandidates fixes every eligible rule and reports the
   assert.equal(example.after.prefix.includes(".a"), true);
 });
 
-async function createCssFixtureEpub(dir, cssText) {
+async function createCssFixtureEpub(dir, cssText, xhtmlBody) {
   const epub = await Epub.create({
     title: "Fixture",
     language: new Intl.Locale("fr-FR"),
@@ -134,7 +134,7 @@ async function createCssFixtureEpub(dir, cssText) {
   const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml">
   <body>
-    <p class="calibre1">Un paragraphe.</p>
+    ${xhtmlBody}
   </body>
 </html>`;
   await epub.addManifestItem(
@@ -149,57 +149,82 @@ async function createCssFixtureEpub(dir, cssText) {
   return fixturePath;
 }
 
-test("analyzeCssSpacing fixes eligible CSS rules read from the epub manifest", async (t) => {
+test("analyzeCssSpacing is eligible and fixes candidate rules when the book has no text-indent anywhere", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const fixturePath = await createCssFixtureEpub(
     dir,
-    ".calibre1 { margin-top: 1em; margin-bottom: 1em; }",
+    ".calibre1 { margin-bottom: 1em; }",
+    '<p class="calibre1">Un paragraphe.</p>',
   );
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => true);
+  const result = await analyzeCssSpacing(epub, () => true, () => false);
 
+  assert.equal(result.eligible, true);
   assert.equal(result.count, 1);
   assert.equal(result.replacements.length, 1);
   assert.equal(result.replacements[0].id, "style");
-  assert.match(result.replacements[0].text, /margin-top: 0/);
+  assert.match(result.replacements[0].text, /text-indent: 1\.5em/);
   assert.ok(result.example);
 });
 
-test("analyzeCssSpacing reports no fixes when the CSS has no doubled-spacing rule", async (t) => {
+test("analyzeCssSpacing is not eligible when the book already has a text-indent somewhere", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const fixturePath = await createCssFixtureEpub(
     dir,
-    ".calibre1 { margin-top: 0; margin-bottom: 1em; }",
+    ".calibre1 { margin-bottom: 1em; }\n.calibre2 { text-indent: 1em; }",
+    '<p class="calibre1">Un paragraphe.</p><p class="calibre2">Un autre.</p>',
   );
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => true);
+  const result = await analyzeCssSpacing(epub, () => true, (selector) => selector === ".calibre2");
 
+  assert.equal(result.eligible, false);
   assert.equal(result.count, 0);
   assert.deepEqual(result.replacements, []);
   assert.equal(result.example, null);
 });
 
-test("analyzeCssSpacing skips rules the eligibility callback rejects", async (t) => {
+test("analyzeCssSpacing is not eligible when there are no candidate rules at all", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const fixturePath = await createCssFixtureEpub(
     dir,
-    ".calibre1 { margin-top: 1em; margin-bottom: 1em; }",
+    ".calibre1 { margin-top: 0; margin-bottom: 0; }",
+    '<p class="calibre1">Un paragraphe.</p>',
   );
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => false);
+  const result = await analyzeCssSpacing(epub, () => true, () => false);
 
+  assert.equal(result.eligible, false);
+  assert.equal(result.count, 0);
+  assert.deepEqual(result.replacements, []);
+});
+
+test("analyzeCssSpacing skips candidate rules the eligibility callback rejects", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-bottom: 1em; }",
+    '<p class="calibre1">Un paragraphe.</p>',
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeCssSpacing(epub, () => false, () => false);
+
+  assert.equal(result.eligible, false);
   assert.equal(result.count, 0);
   assert.deepEqual(result.replacements, []);
 });

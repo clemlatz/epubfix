@@ -158,6 +158,7 @@ test("analyzeEpub also reports and fixes doubled paragraph-spacing CSS rules", a
   await reopened.close();
 
   assert.match(css, /margin-top: 0/);
-  assert.match(css, /margin-bottom: 1em/);
+  assert.match(css, /margin-bottom: 0/);
+  assert.match(css, /text-indent: 1\.5em/);
 });
 

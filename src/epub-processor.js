@@ -5,7 +5,7 @@ const { DOMParser } = require("linkedom");
 const { walkTextNodes } = require("./html-text-walker.js");
 const { formatWithCounts } = require("./typo-formatter.js");
 const { analyzeCssSpacing } = require("./css-spacing-fixer.js");
-const { selectorMatchesOnlyP } = require("./css-selector-scope.js");
+const { selectorMatchesOnlyP, selectorMatchesAnyP } = require("./css-selector-scope.js");
 
 const XHTML_MEDIA_TYPE = "application/xhtml+xml";
 
@@ -46,8 +46,10 @@ async function analyzeEpub(inputPath) {
   }
 
   const documents = perItem.map(({ document }) => document);
-  const cssResult = await analyzeCssSpacing(epub, (selector) =>
-    selectorMatchesOnlyP(selector, documents),
+  const cssResult = await analyzeCssSpacing(
+    epub,
+    (selector) => selectorMatchesOnlyP(selector, documents),
+    (selector) => selectorMatchesAnyP(selector, documents),
   );
   if (cssResult.count > 0) {
     totalCounts.paragraph_spacing = cssResult.count;

@@ -251,21 +251,56 @@ function analyzeParagraphIndentCandidates(cssText, isSelectorEligible) {
   };
 }
 
-// Reads every text/css manifest item from `epub`, fixes doubled-spacing
-// rules in each, and returns the replacements to write back plus the
-// aggregate count/example for the CLI's dry-run report.
-async function analyzeCssSpacing(epub, isSelectorEligible) {
+// Whether `cssText` declares a non-zero text-indent on any rule whose
+// selector matches at least one <p> in the book (per `isSelectorAnyP`).
+// Used book-wide, across every CSS file, to decide whether the book
+// already uses the "classic indent" paragraph style - if it does anywhere,
+// no conversion is proposed at all (see design doc's accepted limitations).
+function hasNonZeroTextIndentForP(cssText, isSelectorAnyP) {
+  for (const rule of scanTopLevelRules(cssText)) {
+    if (rule.isAtRule) continue;
+    if (!isSelectorAnyP(rule.selector)) continue;
+
+    const body = cssText.slice(rule.bodyStart, rule.bodyEnd);
+    const match = body.match(/text-indent\s*:\s*([^;]+)/);
+    if (!match) continue;
+
+    const { value } = stripImportant(match[1].trim());
+    if (!isZeroLength(value)) return true;
+  }
+
+  return false;
+}
+
+// Reads every text/css manifest item from `epub`. First checks, across all
+// of them, whether the book already uses a non-zero text-indent anywhere
+// on a <p> - if so, the book is not eligible for conversion and nothing is
+// computed further. Otherwise, converts every eligible paragraph-indent
+// candidate rule in every file and returns the replacements to write back
+// plus the aggregate count/example for the CLI's interactive prompt.
+async function analyzeCssSpacing(epub, isSelectorEligible, isSelectorAnyP) {
   const manifest = await epub.getManifest();
   const cssItems = Object.values(manifest).filter(
     (item) => item.mediaType === CSS_MEDIA_TYPE,
   );
+
+  const cssTexts = new Map();
+  for (const item of cssItems) {
+    cssTexts.set(item.id, await epub.readItemContents(item.id, "utf-8"));
+  }
+
+  for (const cssText of cssTexts.values()) {
+    if (hasNonZeroTextIndentForP(cssText, isSelectorAnyP)) {
+      return { eligible: false, replacements: [], count: 0, example: null };
+    }
+  }
 
   const replacements = [];
   let count = 0;
   let example = null;
 
   for (const item of cssItems) {
-    const cssText = await epub.readItemContents(item.id, "utf-8");
+    const cssText = cssTexts.get(item.id);
     const result = analyzeParagraphIndentCandidates(cssText, isSelectorEligible);
     if (result.count === 0) continue;
 
@@ -274,7 +309,7 @@ async function analyzeCssSpacing(epub, isSelectorEligible) {
     if (!example) example = result.example;
   }
 
-  return { replacements, count, example };
+  return { eligible: count > 0, replacements, count, example };
 }
 
 module.exports = { analyzeParagraphIndentCandidates, analyzeCssSpacing };
