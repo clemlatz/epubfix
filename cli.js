@@ -38,17 +38,38 @@ function formatSnippet(part, colorCode) {
   return `${leading}${prefix}${changed}${suffix}${trailing}`;
 }
 
-function confirm(question) {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  return new Promise((resolve) => {
-    rl.question(`${question} (y/N) `, (answer) => {
-      rl.close();
-      resolve(answer.trim().toLowerCase() === "y");
+// A single readline interface (and a single async iterator over its lines)
+// is reused across every confirm() call in a run. Two independent problems
+// rule out calling `readline.createInterface(...).question(...)` fresh per
+// call, which is otherwise the obvious approach:
+//   1. When stdin is piped (e.g. `echo "y\ny" | epubfix ...`), a fresh
+//      interface's internal buffering can swallow input meant for the next
+//      question if a new interface is created after the first one closes.
+//   2. Piped input delivers all buffered lines synchronously in the same
+//      tick. `rl.question()`'s one-shot 'line' listener for the *next*
+//      question is only registered after an `await` (a later microtask), so
+//      it can miss a 'line' event that already fired. Consuming lines via
+//      the interface's async iterator avoids this, since `.next()` just
+//      pulls the next already-queued line.
+let sharedReadline;
+let sharedLines;
+function getReadlineLines() {
+  if (!sharedReadline) {
+    sharedReadline = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
     });
-  });
+    sharedLines = sharedReadline[Symbol.asyncIterator]();
+  }
+  return sharedLines;
+}
+
+async function confirm(question) {
+  const lines = getReadlineLines();
+  process.stdout.write(`${question} (y/N) `);
+  const { value: answer, done } = await lines.next();
+  if (done) return false;
+  return answer.trim().toLowerCase() === "y";
 }
 
 async function main(argv) {
@@ -78,22 +99,53 @@ async function main(argv) {
 
   try {
     const ruleEntries = Object.entries(analysis.totalCounts);
-    if (ruleEntries.length === 0) {
+    const { paragraphIndentConversion } = analysis;
+
+    if (ruleEntries.length === 0 && !paragraphIndentConversion.eligible) {
       console.log("Aucune correction typographique à appliquer.");
       return;
     }
 
-    console.log("Corrections trouvées :");
-    for (const [rule, count] of ruleEntries) {
-      console.log(`\n  ${labelForRule(rule)}: ${count}`);
-      const example = analysis.examples[rule];
-      if (example) {
-        console.log(`    avant : ${formatSnippet(example.before, "31")}`);
-        console.log(`    après : ${formatSnippet(example.after, "32")}`);
+    if (ruleEntries.length > 0) {
+      console.log("Corrections trouvées :");
+      for (const [rule, count] of ruleEntries) {
+        console.log(`\n  ${labelForRule(rule)}: ${count}`);
+        const example = analysis.examples[rule];
+        if (example) {
+          console.log(`    avant : ${formatSnippet(example.before, "31")}`);
+          console.log(`    après : ${formatSnippet(example.after, "32")}`);
+        }
       }
+      console.log();
     }
 
-    console.log();
+    if (paragraphIndentConversion.eligible) {
+      console.log(
+        "Ce livre espace ses paragraphes avec une marge, sans retrait de première ligne.",
+      );
+      console.log(
+        `${paragraphIndentConversion.count} règle(s) CSS pourraient être converties vers le style retrait classique (indentation 1,5 em, sans marge).`,
+      );
+      const { example } = paragraphIndentConversion;
+      if (example) {
+        console.log(`  avant : ${formatSnippet(example.before, "31")}`);
+        console.log(`  après : ${formatSnippet(example.after, "32")}`);
+      }
+      console.log();
+      const convert = await confirm(
+        `Convertir ${paragraphIndentConversion.count} règle(s) de paragraphe vers le style retrait classique ?`,
+      );
+      if (convert) {
+        analysis.cssReplacements.push(...paragraphIndentConversion.replacements);
+      }
+      console.log();
+    }
+
+    if (ruleEntries.length === 0 && analysis.cssReplacements.length === 0) {
+      console.log("Aucune correction à appliquer.");
+      return;
+    }
+
     const confirmed = await confirm(
       `Appliquer ces corrections et écrire ${outputPath} ?`,
     );
@@ -110,10 +162,14 @@ async function main(argv) {
 }
 
 if (require.main === module) {
-  main(process.argv.slice(2)).catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-  });
+  main(process.argv.slice(2))
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(() => {
+      sharedReadline?.close();
+    });
 }
 
 module.exports = { resolveOutputPath, main };
