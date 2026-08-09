@@ -37,24 +37,49 @@ function repairGluedPunctuation(text) {
 
 // Builds a short "before / after" snippet around the first spot where
 // oldText and newText diverge, so a rule's effect can be shown to the user
-// without dumping the whole (possibly paragraph-long) text node.
+// without dumping the whole (possibly paragraph-long) text node. A rule can
+// fire many times across one text node (e.g. thousands of apostrophes in a
+// paragraph); we only want a snippet around the FIRST occurrence, so the
+// end of the edit is found by resynchronizing the two strings shortly after
+// the divergence, rather than by trimming the common suffix of the whole
+// text (which would span from the first to the very last occurrence).
 const SNIPPET_CONTEXT = 20;
+const MAX_EDIT_WINDOW = 60;
+const RESYNC_LEN = 5;
+
+function findResync(oldText, newText, start) {
+  const oldLen = oldText.length;
+  const newLen = newText.length;
+  for (let total = 0; total <= MAX_EDIT_WINDOW * 2; total++) {
+    for (let di = 0; di <= total; di++) {
+      const dj = total - di;
+      const i = start + di;
+      const j = start + dj;
+      if (i > oldLen || j > newLen) continue;
+
+      const remOld = oldLen - i;
+      const remNew = newLen - j;
+      if (remOld < RESYNC_LEN || remNew < RESYNC_LEN) {
+        if (oldText.slice(i) === newText.slice(j)) return { endOld: i, endNew: j };
+        continue;
+      }
+      if (oldText.slice(i, i + RESYNC_LEN) === newText.slice(j, j + RESYNC_LEN)) {
+        return { endOld: i, endNew: j };
+      }
+    }
+  }
+  return {
+    endOld: Math.min(oldLen, start + MAX_EDIT_WINDOW),
+    endNew: Math.min(newLen, start + MAX_EDIT_WINDOW),
+  };
+}
 
 function extractSnippet(oldText, newText) {
   const minLen = Math.min(oldText.length, newText.length);
   let start = 0;
   while (start < minLen && oldText[start] === newText[start]) start++;
 
-  let endOld = oldText.length;
-  let endNew = newText.length;
-  while (
-    endOld > start &&
-    endNew > start &&
-    oldText[endOld - 1] === newText[endNew - 1]
-  ) {
-    endOld--;
-    endNew--;
-  }
+  const { endOld, endNew } = findResync(oldText, newText, start);
 
   const from = Math.max(0, start - SNIPPET_CONTEXT);
   const toOld = Math.min(oldText.length, endOld + SNIPPET_CONTEXT);
