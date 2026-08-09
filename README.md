@@ -1,6 +1,6 @@
 # epubfix
 
-Command-line tool that automatically corrects French typography in an EPUB file (non-breaking spaces, typographic quotes, curly apostrophes, dashes, etc.), using the typography formatting engine from [Grammalecte](https://www.grammalecte.net/). No data ever leaves your machine: all processing happens locally.
+Outil en ligne de commande qui corrige automatiquement la typographie française d'un fichier EPUB (espaces insécables, guillemets typographiques, apostrophes courbes, tirets, etc.), à l'aide du moteur de formatage typographique de [Grammalecte](https://www.grammalecte.net/). Aucune donnée ne quitte votre machine : tout le traitement se fait localement.
 
 ## Installation
 
@@ -9,18 +9,18 @@ npm install
 npm link
 ```
 
-## Usage
+## Utilisation
 
 ```bash
-epubfix my-book.epub -o my-book_fixed.epub
+epubfix mon-livre.epub -o mon-livre_corrige.epub
 ```
 
-- `-o, --output`: path of the corrected file (defaults to `<input-file-name>_fixed.epub`).
-- The tool prints the number of corrections found per rule type, then asks for confirmation before writing the corrected file.
+- `-o, --output` : chemin du fichier corrigé (par défaut `<nom-du-fichier-en-entrée>_fixed.epub`).
+- L'outil affiche le nombre de corrections trouvées par type de règle, puis demande confirmation avant d'écrire le fichier corrigé.
 
-## How it works
+## Fonctionnement
 
-Only the text nodes of each spine document's XHTML content are modified — HTML structure, attributes, stylesheets, and EPUB metadata are left untouched.
+Seuls les nœuds de texte du contenu XHTML de chaque document du spine sont modifiés — la structure HTML, les attributs, les feuilles de style et les métadonnées EPUB ne sont pas touchés.
 
 ## Règles de correction
 
@@ -260,23 +260,23 @@ répare un trou de la règle `nbsp_before_punctuation` de Grammalecte, qui n'ins
 + http‿://fr. groups. yahoo…
 ```
 
-## Known limitations
+## Limitations connues
 
-Typographic rules are applied to each DOM text node independently, not to a whole paragraph at once. Several default-enabled rules rely on `^`/`$` regex anchors (with the multiline flag), so they match at the start/end of a text node rather than the start/end of the actual paragraph. This can misfire in two situations:
+Les règles typographiques sont appliquées à chaque nœud de texte du DOM indépendamment, pas à un paragraphe entier à la fois. Plusieurs règles activées par défaut s'appuient sur des ancres regex `^`/`$` (avec le flag multiligne), qui correspondent donc au début/à la fin d'un nœud de texte plutôt qu'au début/à la fin du paragraphe réel. Cela peut mal se comporter dans deux situations :
 
-- **Inline element boundaries**: any inline markup (`<em>`, `<a>`, `<strong>`, etc.) inside a paragraph splits it into multiple text nodes, exposing a new "start"/"end" at each boundary.
-- **Line breaks inside a single text node**: publisher XHTML is frequently hard-wrapped at a fixed column, so a literal newline in the source can produce the same `^`/`$` match in the middle of a paragraph, with no inline markup involved at all. In practice this is arguably the more common of the two triggers.
+- **Frontières d'éléments en ligne** : tout balisage en ligne (`<em>`, `<a>`, `<strong>`, etc.) à l'intérieur d'un paragraphe le découpe en plusieurs nœuds de texte, exposant un nouveau « début »/« fin » à chaque frontière.
+- **Retours à la ligne à l'intérieur d'un même nœud de texte** : le XHTML des éditeurs est souvent découpé à une colonne fixe, si bien qu'un retour à la ligne littéral dans la source peut produire la même correspondance `^`/`$` en plein milieu d'un paragraphe, sans aucun balisage en ligne impliqué. En pratique, c'est sans doute le déclencheur le plus fréquent des deux.
 
-Four rules are affected: `ts_m_dash_start`, `ts_quotation_marks`, `ma_word`, and the `^Ci (joint|dessous|contre|devant|avant|après|incluse|gît|gisent)` sub-rule of `missing_hyphens`. `start_of_paragraph` and `end_of_paragraph` are disabled entirely, since they hit this same root cause in a more severe way (merging or dropping whitespace across an entire paragraph rather than misfiring on an isolated word). The remaining four rules are a known, accepted v1 limitation, not a bug to report.
+Quatre règles sont concernées : `ts_m_dash_start`, `ts_quotation_marks`, `ma_word`, et la sous-règle `^Ci (joint|dessous|contre|devant|avant|après|incluse|gît|gisent)` de `missing_hyphens`. `start_of_paragraph` et `end_of_paragraph` sont désactivées entièrement, car elles souffrent de la même cause racine de façon plus grave (fusion ou suppression d'espaces sur tout un paragraphe plutôt qu'un simple mot mal corrigé). Les quatre règles restantes constituent une limitation connue et acceptée pour cette v1, pas un bug à signaler.
 
-## Development
+## Développement
 
 ```bash
 npm test
 ```
 
-The typography formatting module (`vendor/grammalecte/textformatter.js`) is vendored from the [algoo/grammalecte](https://github.com/algoo/grammalecte) repository — see `vendor/grammalecte/README.md` for the update procedure (`scripts/update-grammalecte.sh`).
+Le module de formatage typographique (`vendor/grammalecte/textformatter.js`) est vendorisé depuis le dépôt [algoo/grammalecte](https://github.com/algoo/grammalecte) — voir `vendor/grammalecte/README.md` pour la procédure de mise à jour (`scripts/update-grammalecte.sh`).
 
-## License
+## Licence
 
-GPL-3.0-only (see `LICENSE`), due to the inclusion of code under that license.
+GPL-3.0-only (voir `LICENSE`), en raison de l'inclusion de code sous cette licence.
