@@ -85,7 +85,7 @@ async function main(argv) {
 
     console.log("Corrections found:");
     for (const [rule, count] of ruleEntries) {
-      console.log(`  ${labelForRule(rule)}: ${count}`);
+      console.log(`\n  ${labelForRule(rule)}: ${count}`);
       const example = analysis.examples[rule];
       if (example) {
         console.log(`    avant : ${formatSnippet(example.before, "31")}`);
@@ -93,6 +93,7 @@ async function main(argv) {
       }
     }
 
+    console.log();
     const confirmed = await confirm(
       `Apply these corrections and write ${outputPath}?`,
     );
