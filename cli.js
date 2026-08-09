@@ -15,6 +15,13 @@ function resolveOutputPath(inputPath, outputArg) {
   return `${base}_fixed${ext}`;
 }
 
+// Non-breaking spaces are invisible in a terminal, which would make
+// before/after examples for nbsp-related rules look identical. Render them
+// with a visible marker instead.
+function visualizeSpaces(str) {
+  return str.replace(/ /g, "‿").replace(/ /g, "‸");
+}
+
 function confirm(question) {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -63,6 +70,11 @@ async function main(argv) {
     console.log("Corrections found:");
     for (const [rule, count] of ruleEntries) {
       console.log(`  ${labelForRule(rule)}: ${count}`);
+      const example = analysis.examples[rule];
+      if (example) {
+        console.log(`    avant : ${visualizeSpaces(example.before)}`);
+        console.log(`    après : ${visualizeSpaces(example.after)}`);
+      }
     }
 
     const confirmed = await confirm(

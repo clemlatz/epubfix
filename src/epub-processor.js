@@ -11,6 +11,7 @@ async function analyzeEpub(inputPath) {
   const epub = await Epub.from(inputPath);
   const spineItems = await epub.getSpineItems();
   const totalCounts = {};
+  const examples = {};
   const perItem = [];
 
   for (const item of spineItems) {
@@ -23,19 +24,26 @@ async function analyzeEpub(inputPath) {
     walkTextNodes(document.documentElement, (textNode) => {
       if (textNode.data.trim().length === 0) return;
 
-      const { text, counts } = formatWithCounts(textNode.data);
+      const {
+        text,
+        counts,
+        examples: nodeExamples,
+      } = formatWithCounts(textNode.data);
       if (text === textNode.data) return;
 
       replacements.push({ node: textNode, text });
       for (const [rule, count] of Object.entries(counts)) {
         totalCounts[rule] = (totalCounts[rule] || 0) + count;
+        if (!examples[rule]) {
+          examples[rule] = nodeExamples[rule];
+        }
       }
     });
 
     perItem.push({ id: item.id, document, replacements });
   }
 
-  return { epub, perItem, totalCounts };
+  return { epub, perItem, totalCounts, examples };
 }
 
 async function applyAndSave(analysis, outputPath) {

@@ -35,23 +35,58 @@ function repairGluedPunctuation(text) {
   return [next, count];
 }
 
+// Builds a short "before / after" snippet around the first spot where
+// oldText and newText diverge, so a rule's effect can be shown to the user
+// without dumping the whole (possibly paragraph-long) text node.
+const SNIPPET_CONTEXT = 20;
+
+function extractSnippet(oldText, newText) {
+  const minLen = Math.min(oldText.length, newText.length);
+  let start = 0;
+  while (start < minLen && oldText[start] === newText[start]) start++;
+
+  let endOld = oldText.length;
+  let endNew = newText.length;
+  while (
+    endOld > start &&
+    endNew > start &&
+    oldText[endOld - 1] === newText[endNew - 1]
+  ) {
+    endOld--;
+    endNew--;
+  }
+
+  const from = Math.max(0, start - SNIPPET_CONTEXT);
+  const toOld = Math.min(oldText.length, endOld + SNIPPET_CONTEXT);
+  const toNew = Math.min(newText.length, endNew + SNIPPET_CONTEXT);
+  const leadingEllipsis = from > 0 ? "…" : "";
+
+  return {
+    before: `${leadingEllipsis}${oldText.slice(from, toOld)}${toOld < oldText.length ? "…" : ""}`,
+    after: `${leadingEllipsis}${newText.slice(from, toNew)}${toNew < newText.length ? "…" : ""}`,
+  };
+}
+
 function formatWithCounts(text) {
   let current = text;
   const counts = {};
+  const examples = {};
   for (const [ruleName, enabled] of formatter.getDefaultOptions()) {
     if (!enabled || EXCLUDED_RULES.has(ruleName)) continue;
     const [next, count] = formatter.formatTextRuleCount(current, ruleName);
-    current = next;
     if (count > 0) {
       counts[ruleName] = count;
+      examples[ruleName] = extractSnippet(current, next);
     }
+    current = next;
   }
   const [repaired, repairCount] = repairGluedPunctuation(current);
-  current = repaired;
   if (repairCount > 0) {
     counts.nbsp_glued_punctuation = repairCount;
+    examples.nbsp_glued_punctuation = extractSnippet(current, repaired);
   }
-  return { text: current, counts };
+  current = repaired;
+  return { text: current, counts, examples };
 }
 
 // Human-readable French labels for each rule name, shown in the CLI's
