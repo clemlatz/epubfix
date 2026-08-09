@@ -60,7 +60,7 @@ async function main(argv) {
 
   const [inputPath] = positionals;
   if (!inputPath) {
-    console.error("Usage: epubfix <file.epub> [-o <output-file.epub>]");
+    console.error("Usage : epubfix <fichier.epub> [-o <fichier-sortie.epub>]");
     process.exitCode = 1;
     return;
   }
@@ -71,7 +71,7 @@ async function main(argv) {
   try {
     analysis = await analyzeEpub(inputPath);
   } catch (err) {
-    console.error(`Error opening the epub file: ${err.message}`);
+    console.error(`Erreur à l'ouverture du fichier epub : ${err.message}`);
     process.exitCode = 1;
     return;
   }
@@ -79,11 +79,11 @@ async function main(argv) {
   try {
     const ruleEntries = Object.entries(analysis.totalCounts);
     if (ruleEntries.length === 0) {
-      console.log("No typographic corrections to apply.");
+      console.log("Aucune correction typographique à appliquer.");
       return;
     }
 
-    console.log("Corrections found:");
+    console.log("Corrections trouvées :");
     for (const [rule, count] of ruleEntries) {
       console.log(`\n  ${labelForRule(rule)}: ${count}`);
       const example = analysis.examples[rule];
@@ -95,15 +95,15 @@ async function main(argv) {
 
     console.log();
     const confirmed = await confirm(
-      `Apply these corrections and write ${outputPath}?`,
+      `Appliquer ces corrections et écrire ${outputPath} ?`,
     );
     if (!confirmed) {
-      console.log("Cancelled.");
+      console.log("Annulé.");
       return;
     }
 
     await applyAndSave(analysis, outputPath);
-    console.log(`Corrected file written: ${outputPath}`);
+    console.log(`Fichier corrigé écrit : ${outputPath}`);
   } finally {
     await analysis.epub.close();
   }
