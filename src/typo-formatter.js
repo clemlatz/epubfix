@@ -23,8 +23,10 @@ const EXCLUDED_RULES = new Set(["start_of_paragraph", "end_of_paragraph"]);
 // mark stays stuck to the preceding word. This repair pass covers that gap
 // by inserting a non-breaking space before :;?! whenever it directly
 // follows a word/closing-mark character, regardless of what comes after.
+// The trailing `(?!\/\/)` excludes URL scheme separators (e.g. `https://`):
+// that `:` isn't glued punctuation, it's part of the URL syntax.
 const GLUED_PUNCTUATION_RE =
-  /([a-zA-Zà-ö0-9À-Öø-ÿØ-ßĀ-ʯ…\)»}\]])([:;?!])/g;
+  /([a-zA-Zà-ö0-9À-Öø-ÿØ-ßĀ-ʯ…\)»}\]])([:;?!])(?!\/\/)/g;
 
 function repairGluedPunctuation(text) {
   let count = 0;

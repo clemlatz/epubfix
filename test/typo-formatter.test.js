@@ -42,6 +42,14 @@ test("formatWithCounts repairs punctuation glued to a closing guillemet with no 
   assert.equal(counts.nbsp_glued_punctuation, 1);
 });
 
+test("formatWithCounts does not insert a non-breaking space in a URL scheme separator", () => {
+  // "://" in a URL like https://example.com looks like glued punctuation
+  // (letter directly followed by ":") but must not be touched.
+  const { text, counts } = formatWithCounts("Voir https://www.albin-michel.fr/livre pour plus.");
+  assert.equal(text, "Voir https://www.albin-michel.fr/livre pour plus.");
+  assert.equal(counts.nbsp_glued_punctuation, undefined);
+});
+
 test("formatWithCounts returns an empty counts object when nothing needs correction", () => {
   const { text, counts } = formatWithCounts("Rien à corriger ici.");
   assert.equal(text, "Rien à corriger ici.");
