@@ -45,6 +45,38 @@ test("analyzeCssText expands the margin shorthand, zeroing only the top", () => 
   assert.match(patchedText, /margin-left: 2em;/);
 });
 
+test("analyzeCssText preserves !important when expanding the margin shorthand", () => {
+  const css = ".p { margin: 1em !important; }";
+  const { patchedText, count } = analyzeCssText(css, alwaysEligible);
+  assert.equal(count, 1);
+  assert.match(patchedText, /margin-top: 0 !important;/);
+  assert.match(patchedText, /margin-right: 1em !important;/);
+  assert.match(patchedText, /margin-bottom: 1em !important;/);
+  assert.match(patchedText, /margin-left: 1em !important;/);
+});
+
+test("analyzeCssText preserves !important on the longhand margin-top replacement", () => {
+  const css = ".p { margin-top: 1em !important; margin-bottom: 1em !important; }";
+  const { patchedText, count } = analyzeCssText(css, alwaysEligible);
+  assert.equal(count, 1);
+  assert.match(patchedText, /margin-top: 0 !important;/);
+  assert.match(patchedText, /margin-bottom: 1em !important;/);
+});
+
+test("analyzeCssText treats an already-zero !important margin as nothing to fix", () => {
+  const css = ".p { margin-top: 0 !important; margin-bottom: 1em; }";
+  const { patchedText, count } = analyzeCssText(css, alwaysEligible);
+  assert.equal(count, 0);
+  assert.equal(patchedText, css);
+});
+
+test("analyzeCssText refuses to touch a margin shorthand containing a function call", () => {
+  const css = ".p { margin: calc(1em + 2px) 0 1em 0; }";
+  const { patchedText, count } = analyzeCssText(css, alwaysEligible);
+  assert.equal(count, 0);
+  assert.equal(patchedText, css);
+});
+
 test("analyzeCssText skips rules inside @media blocks", () => {
   const css =
     "@media (min-width: 1px) { .p { margin-top: 1em; margin-bottom: 1em; } }";

@@ -4,6 +4,15 @@ const { extractSnippet } = require("./typo-formatter.js");
 
 const CSS_MEDIA_TYPE = "text/css";
 
+// Splits a trailing case-insensitive "!important" flag off a declaration
+// value, so zero/shorthand-token parsing operates on the bare value while
+// the flag can still be reattached to whatever replacement is generated.
+function stripImportant(value) {
+  const match = value.match(/^(.*?)\s*!\s*important\s*$/i);
+  if (!match) return { value: value.trim(), important: false };
+  return { value: match[1].trim(), important: true };
+}
+
 // Resolves the CSS `margin` shorthand's 1-4 space-separated tokens into
 // explicit top/right/bottom/left values, per the CSS spec's shorthand
 // expansion rules.
@@ -67,6 +76,12 @@ function scanTopLevelRules(cssText) {
 // declaration currently determines the effective margin-top and
 // margin-bottom: later declarations override earlier ones for the sides
 // they touch, matching CSS's own cascade behaviour within a single rule.
+// A `margin` shorthand whose value contains a function call (e.g.
+// `calc(...)`, `var(...)`) can't be safely split on whitespace - the
+// resulting record is marked `unsafe: true` instead of being tokenized, so
+// computeBodyPatch can refuse to touch the rule rather than emit corrupted
+// CSS. A trailing `!important` flag is split off and tracked separately so
+// it can be reattached to whatever replacement text is generated.
 function computeEffectiveMargins(body) {
   const declRe = /([a-zA-Z-]+)\s*:\s*([^;]+)/gd;
   let top = null;
@@ -74,20 +89,23 @@ function computeEffectiveMargins(body) {
 
   for (const match of body.matchAll(declRe)) {
     const property = match[1].trim().toLowerCase();
-    const value = match[2].trim();
+    const rawValue = match[2].trim();
     const [declStart] = match.indices[0];
     const [valueStart, valueRawEnd] = match.indices[2];
     const valueEnd = trimSpanEnd(body, valueStart, valueRawEnd);
+    const { value, important } = stripImportant(rawValue);
 
     if (property === "margin-top") {
-      top = { value, owner: "longhand", spanStart: valueStart, spanEnd: valueEnd };
+      top = { value, important, owner: "longhand", spanStart: valueStart, spanEnd: valueEnd };
     } else if (property === "margin-bottom") {
-      bottom = { value, owner: "longhand", spanStart: valueStart, spanEnd: valueEnd };
+      bottom = { value, important, owner: "longhand", spanStart: valueStart, spanEnd: valueEnd };
     } else if (property === "margin") {
-      const resolved = resolveMarginShorthand(value.split(/\s+/));
+      const unsafe = value.includes("(");
+      const resolved = unsafe ? null : resolveMarginShorthand(value.split(/\s+/));
       const span = { spanStart: declStart, spanEnd: valueEnd };
-      top = { value: resolved.top, owner: "shorthand", resolved, ...span };
-      bottom = { value: resolved.bottom, owner: "shorthand", resolved, ...span };
+      const shared = { owner: "shorthand", resolved, unsafe, important, ...span };
+      top = { value: unsafe ? null : resolved.top, ...shared };
+      bottom = { value: unsafe ? null : resolved.bottom, ...shared };
     }
   }
 
@@ -96,20 +114,26 @@ function computeEffectiveMargins(body) {
 
 // Given a rule body, returns the patch needed to zero out margin-top when
 // both margin-top and margin-bottom are non-zero, or null if the rule
-// isn't a doubled-spacing candidate.
+// isn't a doubled-spacing candidate (including when a `margin` shorthand
+// involved is unsafe to tokenize - see computeEffectiveMargins).
 function computeBodyPatch(body) {
   const { top, bottom } = computeEffectiveMargins(body);
   if (!top || !bottom) return null;
+  if ((top.owner === "shorthand" && top.unsafe) || (bottom.owner === "shorthand" && bottom.unsafe)) {
+    return null;
+  }
   if (isZeroLength(top.value) || isZeroLength(bottom.value)) return null;
 
   if (top.owner === "longhand") {
-    return { spanStart: top.spanStart, spanEnd: top.spanEnd, replacement: "0" };
+    const replacement = top.important ? "0 !important" : "0";
+    return { spanStart: top.spanStart, spanEnd: top.spanEnd, replacement };
   }
 
   const { right, bottom: shorthandBottom, left } = top.resolved;
+  const flag = top.important ? " !important" : "";
   const replacement =
-    `margin-top: 0; margin-right: ${right}; ` +
-    `margin-bottom: ${shorthandBottom}; margin-left: ${left}`;
+    `margin-top: 0${flag}; margin-right: ${right}${flag}; ` +
+    `margin-bottom: ${shorthandBottom}${flag}; margin-left: ${left}${flag}`;
   return { spanStart: top.spanStart, spanEnd: top.spanEnd, replacement };
 }
 
