@@ -32,6 +32,16 @@ test("formatWithCounts returns the corrected text and a per-rule breakdown", () 
   });
 });
 
+test("formatWithCounts repairs punctuation glued to a closing guillemet with no space anywhere", () => {
+  // Grammalecte's nbsp_before_punctuation only fires when a space already
+  // follows the mark, or when the mark is at the end of the string. It
+  // misses `moustache?»` (no space before OR after "?"): only the closing
+  // guillemet gets its non-breaking space, and "moustache?" stays glued.
+  const { text, counts } = formatWithCounts("« Que dirais-tu si je me rasais la moustache?»");
+  assert.equal(text, "« Que dirais-tu si je me rasais la moustache ? »");
+  assert.equal(counts.nbsp_glued_punctuation, 1);
+});
+
 test("formatWithCounts returns an empty counts object when nothing needs correction", () => {
   const { text, counts } = formatWithCounts("Rien à corriger ici.");
   assert.equal(text, "Rien à corriger ici.");

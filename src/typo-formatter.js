@@ -15,6 +15,26 @@ const formatter = new TextFormatter();
 // destructively - so they are excluded entirely.
 const EXCLUDED_RULES = new Set(["start_of_paragraph", "end_of_paragraph"]);
 
+// Grammalecte's nbsp_before_punctuation only inserts a non-breaking space
+// before :;?! when a space already follows the punctuation (turned into
+// nbsp) or when the punctuation is at the very end of the string. It misses
+// the case where the punctuation is glued on BOTH sides, e.g. `moustache?»`
+// (no space anywhere): nothing there matches either of its sub-rules, so the
+// mark stays stuck to the preceding word. This repair pass covers that gap
+// by inserting a non-breaking space before :;?! whenever it directly
+// follows a word/closing-mark character, regardless of what comes after.
+const GLUED_PUNCTUATION_RE =
+  /([a-zA-Zà-ö0-9À-Öø-ÿØ-ßĀ-ʯ…\)»}\]])([:;?!])/g;
+
+function repairGluedPunctuation(text) {
+  let count = 0;
+  const next = text.replace(GLUED_PUNCTUATION_RE, (_match, before, mark) => {
+    count += 1;
+    return `${before} ${mark}`;
+  });
+  return [next, count];
+}
+
 function formatWithCounts(text) {
   let current = text;
   const counts = {};
@@ -25,6 +45,11 @@ function formatWithCounts(text) {
     if (count > 0) {
       counts[ruleName] = count;
     }
+  }
+  const [repaired, repairCount] = repairGluedPunctuation(current);
+  current = repaired;
+  if (repairCount > 0) {
+    counts.nbsp_glued_punctuation = repairCount;
   }
   return { text: current, counts };
 }
