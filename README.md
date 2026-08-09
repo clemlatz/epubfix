@@ -24,7 +24,7 @@ Seuls les nœuds de texte du contenu XHTML de chaque document du spine sont modi
 
 ## Règles de correction
 
-Chaque règle ci-dessous est illustrée par un exemple avant/après au format diff. Sauf mention contraire (« exemple fictif »), l'exemple est un cas réel rencontré en passant *Les Trois Mousquetaires* d'Alexandre Dumas (édition ebooksgratuits.org) dans l'outil. Les espaces insécables et fines insécables, invisibles à l'écran, sont rendues visibles par les marqueurs `‿` (espace insécable) et `‸` (espace fine insécable) — comme dans la sortie du CLI.
+Les espaces insécables et fines insécables, invisibles à l'écran, sont rendues visibles par les marqueurs `‿` (espace insécable) et `‸` (espace fine insécable) — comme dans la sortie du CLI.
 
 ### `ts_units` — Espacement des unités
 
@@ -277,6 +277,3 @@ npm test
 
 Le module de formatage typographique (`vendor/grammalecte/textformatter.js`) est vendorisé depuis le dépôt [algoo/grammalecte](https://github.com/algoo/grammalecte) — voir `vendor/grammalecte/README.md` pour la procédure de mise à jour (`scripts/update-grammalecte.sh`).
 
-## Licence
-
-GPL-3.0-only (voir `LICENSE`), en raison de l'inclusion de code sous cette licence.
