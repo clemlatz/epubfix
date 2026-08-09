@@ -260,16 +260,16 @@ répare un trou de la règle `nbsp_before_punctuation` de Grammalecte, qui n'ins
 + http‿://fr. groups. yahoo…
 ```
 
-### `paragraph_spacing` — Espacement de paragraphe doublé
+### Conversion vers le style « retrait classique »
 
-corrige les règles CSS de paragraphe (`<p>`) dont les marges `margin-top` et `margin-bottom` sont toutes deux non nulles : sur les moteurs de rendu qui ne fusionnent pas les marges verticales adjacentes (Apple Books, notamment), cela double visuellement l'espacement entre les paragraphes. La marge du haut est mise à `0`, en conservant celle du bas.
+Après le récapitulatif des corrections typographiques, si le livre n'utilise nulle part un `text-indent` non nul sur un paragraphe et qu'au moins une règle CSS ciblant exclusivement des `<p>` a une marge verticale (`margin-top` et/ou `margin-bottom`) non nulle, `epubfix` propose une conversion optionnelle vers le style « retrait classique » (première ligne indentée, sans marge entre paragraphes) — la marge concernée est mise à `0` et un `text-indent: 1.5em` est ajouté :
 
 ```diff
 - .calibre1 { margin-bottom: 1em; margin-top: 1em; }
-+ .calibre1 { margin-bottom: 1em; margin-top: 0; }
++ .calibre1 { margin-bottom: 0; margin-top: 0; text-indent: 1.5em; }
 ```
 
-Seules les règles dont le sélecteur ne cible, dans tout le livre, que des éléments `<p>` sont corrigées (une classe partagée avec un autre type d'élément est ignorée), et les règles à l'intérieur d'un bloc `@media` ne sont jamais modifiées.
+Cette conversion est posée comme une question dédiée (y/N), distincte de la confirmation d'écriture du fichier final ; répondre non laisse le CSS inchangé. Seules les règles dont le sélecteur ne cible, dans tout le livre, que des éléments `<p>` sont proposées à la conversion (une classe partagée avec un autre type d'élément est ignorée), et les règles à l'intérieur d'un bloc `@media` ne sont jamais modifiées.
 
 ## Limitations connues
 
@@ -280,7 +280,14 @@ Les règles typographiques sont appliquées à chaque nœud de texte du DOM ind�
 
 Quatre règles sont concernées : `ts_m_dash_start`, `ts_quotation_marks`, `ma_word`, et la sous-règle `^Ci (joint|dessous|contre|devant|avant|après|incluse|gît|gisent)` de `missing_hyphens`. `start_of_paragraph` et `end_of_paragraph` sont désactivées entièrement, car elles souffrent de la même cause racine de façon plus grave (fusion ou suppression d'espaces sur tout un paragraphe plutôt qu'un simple mot mal corrigé). Les quatre règles restantes constituent une limitation connue et acceptée pour cette v1, pas un bug à signaler.
 
-La détection des règles CSS de `paragraph_spacing` ne comprend pas les commentaires (`/* … */`) ni les chaînes de caractères : une accolade présente dans l'un ou l'autre peut désynchroniser le repérage des règles. En pratique, cela se traduit soit par l'ignorance silencieuse de tout le fichier CSS concerné, soit par la correction (sans risque, mais inutile) d'une règle commentée.
+La conversion vers le style retrait classique n'est plus une correction automatique et silencieuse : c'est une proposition explicite, posée à l'utilisateur sous forme de question y/N, avec les mêmes limites qu'auparavant :
+
+- aucune résolution de cascade CSS complexe entre fichiers ou règles (seule la cascade *à l'intérieur* d'une même règle est prise en compte) ;
+- les règles à l'intérieur d'un bloc `@media` ne sont jamais examinées ni modifiées ;
+- le retrait appliqué est une valeur fixe (`1.5em`), non configurable ;
+- le premier paragraphe d'un chapitre est traité comme n'importe quel autre paragraphe (pas de règle spéciale pour lui retirer le retrait, comme le veut pourtant l'usage typographique classique).
+
+La détection des règles CSS candidates ne comprend pas les commentaires (`/* … */`) ni les chaînes de caractères : une accolade présente dans l'un ou l'autre peut désynchroniser le repérage des règles. En pratique, cela se traduit soit par l'ignorance silencieuse de tout le fichier CSS concerné, soit par la correction (sans risque, mais inutile) d'une règle commentée.
 
 ## Développement
 

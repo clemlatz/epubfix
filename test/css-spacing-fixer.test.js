@@ -7,7 +7,7 @@ const { randomUUID } = require("node:crypto");
 const { Epub } = require("@smoores/epub");
 const {
   analyzeParagraphIndentCandidates,
-  analyzeCssSpacing,
+  analyzeParagraphIndentConversion,
 } = require("../src/css-spacing-fixer.js");
 
 const alwaysEligible = () => true;
@@ -76,6 +76,15 @@ test("analyzeParagraphIndentCandidates preserves !important on longhand margin r
   assert.equal(count, 1);
   assert.match(patchedText, /margin-top: 0 !important;/);
   assert.match(patchedText, /margin-bottom: 0 !important;/);
+});
+
+test("analyzeParagraphIndentCandidates keeps !important independent per longhand margin declaration", () => {
+  const css = ".p { margin-top: 1em !important; margin-bottom: 2em; }";
+  const { patchedText, count } = analyzeParagraphIndentCandidates(css, alwaysEligible);
+  assert.equal(count, 1);
+  assert.match(patchedText, /margin-top: 0 !important;/);
+  assert.match(patchedText, /margin-bottom: 0;/);
+  assert.doesNotMatch(patchedText, /margin-bottom: 0 !important/);
 });
 
 test("analyzeParagraphIndentCandidates overwrites an existing local text-indent: 0", () => {
@@ -149,7 +158,7 @@ async function createCssFixtureEpub(dir, cssText, xhtmlBody) {
   return fixturePath;
 }
 
-test("analyzeCssSpacing is eligible and fixes candidate rules when the book has no text-indent anywhere", async (t) => {
+test("analyzeParagraphIndentConversion is eligible and fixes candidate rules when the book has no text-indent anywhere", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
@@ -161,7 +170,7 @@ test("analyzeCssSpacing is eligible and fixes candidate rules when the book has 
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => true, () => false);
+  const result = await analyzeParagraphIndentConversion(epub, () => true, () => false);
 
   assert.equal(result.eligible, true);
   assert.equal(result.count, 1);
@@ -171,7 +180,7 @@ test("analyzeCssSpacing is eligible and fixes candidate rules when the book has 
   assert.ok(result.example);
 });
 
-test("analyzeCssSpacing is not eligible when the book already has a text-indent somewhere", async (t) => {
+test("analyzeParagraphIndentConversion is not eligible when the book already has a text-indent somewhere", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
@@ -183,7 +192,7 @@ test("analyzeCssSpacing is not eligible when the book already has a text-indent 
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => true, (selector) => selector === ".calibre2");
+  const result = await analyzeParagraphIndentConversion(epub, () => true, (selector) => selector === ".calibre2");
 
   assert.equal(result.eligible, false);
   assert.equal(result.count, 0);
@@ -191,7 +200,47 @@ test("analyzeCssSpacing is not eligible when the book already has a text-indent 
   assert.equal(result.example, null);
 });
 
-test("analyzeCssSpacing is not eligible when there are no candidate rules at all", async (t) => {
+test("analyzeParagraphIndentConversion respects intra-rule cascade: a later text-indent overrides an earlier one", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-bottom: 1em; }\n.calibre2 { text-indent: 0; text-indent: 1em; }",
+    '<p class="calibre1">Un paragraphe.</p><p class="calibre2">Un autre.</p>',
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeParagraphIndentConversion(epub, () => true, (selector) => selector === ".calibre2");
+
+  // The LAST text-indent declaration (1em, non-zero) is the one that
+  // actually applies per CSS cascade, so the book must not be eligible even
+  // though a naive first-match regex would have seen "0" first.
+  assert.equal(result.eligible, false);
+});
+
+test("analyzeParagraphIndentConversion does not mistake a prefixed -epub-text-indent for text-indent", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-bottom: 1em; }\n.calibre2 { -epub-text-indent: 2em; }",
+    '<p class="calibre1">Un paragraphe.</p><p class="calibre2">Un autre.</p>',
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeParagraphIndentConversion(epub, () => true, (selector) => selector === ".calibre2");
+
+  // A prefixed property is not the real `text-indent`, so it must not
+  // disqualify the book from conversion.
+  assert.equal(result.eligible, true);
+  assert.equal(result.count, 1);
+});
+
+test("analyzeParagraphIndentConversion is not eligible when there are no candidate rules at all", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
@@ -203,14 +252,14 @@ test("analyzeCssSpacing is not eligible when there are no candidate rules at all
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => true, () => false);
+  const result = await analyzeParagraphIndentConversion(epub, () => true, () => false);
 
   assert.equal(result.eligible, false);
   assert.equal(result.count, 0);
   assert.deepEqual(result.replacements, []);
 });
 
-test("analyzeCssSpacing skips candidate rules the eligibility callback rejects", async (t) => {
+test("analyzeParagraphIndentConversion skips candidate rules the eligibility callback rejects", async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
 
@@ -222,7 +271,7 @@ test("analyzeCssSpacing skips candidate rules the eligibility callback rejects",
   const epub = await Epub.from(fixturePath);
   t.after(() => epub.close());
 
-  const result = await analyzeCssSpacing(epub, () => false, () => false);
+  const result = await analyzeParagraphIndentConversion(epub, () => false, () => false);
 
   assert.equal(result.eligible, false);
   assert.equal(result.count, 0);

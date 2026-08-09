@@ -4,7 +4,7 @@
 // every element it matches (in every document) is a <p>. Used to avoid
 // rewriting a CSS rule whose class is shared with a non-paragraph element
 // (e.g. a <blockquote> reusing the same class), which would change
-// spacing somewhere the paragraph-spacing fix isn't meant to touch.
+// spacing somewhere the paragraph-indent conversion isn't meant to touch.
 function selectorMatchesOnlyP(selector, documents) {
   let matchedAny = false;
 

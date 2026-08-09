@@ -150,10 +150,8 @@ function computeBodyPatch(body) {
   const bottomIsZero = !bottom || isZeroLength(bottom.value);
   if (topIsZero && bottomIsZero) return null;
 
-  const important = (top || bottom).important;
-  const flag = important ? " !important" : "";
-
   if (top && bottom && top.owner === "shorthand") {
+    const flag = top.important ? " !important" : "";
     const { right, left } = top.resolved;
     const indentDecl = textIndent ? "" : `; text-indent: ${INDENT_VALUE}`;
     const replacement =
@@ -170,14 +168,17 @@ function computeBodyPatch(body) {
   }
 
   const patches = [];
-  if (top) patches.push({ side: "top", spanStart: top.spanStart, spanEnd: top.spanEnd });
-  if (bottom) patches.push({ side: "bottom", spanStart: bottom.spanStart, spanEnd: bottom.spanEnd });
+  if (top) patches.push({ side: "top", spanStart: top.spanStart, spanEnd: top.spanEnd, important: top.important });
+  if (bottom) patches.push({ side: "bottom", spanStart: bottom.spanStart, spanEnd: bottom.spanEnd, important: bottom.important });
   patches.sort((a, b) => a.spanStart - b.spanStart);
-  for (const patch of patches) patch.replacement = `0${flag}`;
+  for (const patch of patches) patch.replacement = `0${patch.important ? " !important" : ""}`;
 
   const last = patches[patches.length - 1];
   const missingSide = top && bottom ? null : top ? "bottom" : "top";
-  if (missingSide) last.replacement += `; margin-${missingSide}: 0${flag}`;
+  // The missing side has no declaration of its own to draw an !important
+  // flag from, so it borrows the flag of the one side that does exist.
+  const missingFlag = last.important ? " !important" : "";
+  if (missingSide) last.replacement += `; margin-${missingSide}: 0${missingFlag}`;
   if (!textIndent) last.replacement += `; text-indent: ${INDENT_VALUE}`;
   last.replacement += ";";
   // If the original declaration already had a trailing ";" right after its
@@ -262,10 +263,18 @@ function hasNonZeroTextIndentForP(cssText, isSelectorAnyP) {
     if (!isSelectorAnyP(rule.selector)) continue;
 
     const body = cssText.slice(rule.bodyStart, rule.bodyEnd);
-    const match = body.match(/text-indent\s*:\s*([^;]+)/);
-    if (!match) continue;
+    // Match only the exact `text-indent` property, not a suffix of a
+    // prefixed property like `-epub-text-indent`, and keep the LAST
+    // occurrence in source order - within a single rule, CSS cascade rules
+    // mean a later declaration of the same property wins over an earlier
+    // one (e.g. `text-indent: 0; text-indent: 1em;` is non-zero).
+    let lastValue = null;
+    for (const match of body.matchAll(/(?<![\w-])text-indent\s*:\s*([^;]+)/g)) {
+      lastValue = match[1].trim();
+    }
+    if (lastValue === null) continue;
 
-    const { value } = stripImportant(match[1].trim());
+    const { value } = stripImportant(lastValue);
     if (!isZeroLength(value)) return true;
   }
 
@@ -278,7 +287,7 @@ function hasNonZeroTextIndentForP(cssText, isSelectorAnyP) {
 // computed further. Otherwise, converts every eligible paragraph-indent
 // candidate rule in every file and returns the replacements to write back
 // plus the aggregate count/example for the CLI's interactive prompt.
-async function analyzeCssSpacing(epub, isSelectorEligible, isSelectorAnyP) {
+async function analyzeParagraphIndentConversion(epub, isSelectorEligible, isSelectorAnyP) {
   const manifest = await epub.getManifest();
   const cssItems = Object.values(manifest).filter(
     (item) => item.mediaType === CSS_MEDIA_TYPE,
@@ -312,4 +321,4 @@ async function analyzeCssSpacing(epub, isSelectorEligible, isSelectorAnyP) {
   return { eligible: count > 0, replacements, count, example };
 }
 
-module.exports = { analyzeParagraphIndentCandidates, analyzeCssSpacing };
+module.exports = { analyzeParagraphIndentCandidates, analyzeParagraphIndentConversion };

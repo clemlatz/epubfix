@@ -4,7 +4,7 @@ const { Epub } = require("@smoores/epub");
 const { DOMParser } = require("linkedom");
 const { walkTextNodes } = require("./html-text-walker.js");
 const { formatWithCounts } = require("./typo-formatter.js");
-const { analyzeCssSpacing } = require("./css-spacing-fixer.js");
+const { analyzeParagraphIndentConversion } = require("./css-spacing-fixer.js");
 const { selectorMatchesOnlyP, selectorMatchesAnyP } = require("./css-selector-scope.js");
 
 const XHTML_MEDIA_TYPE = "application/xhtml+xml";
@@ -46,7 +46,7 @@ async function analyzeEpub(inputPath) {
   }
 
   const documents = perItem.map(({ document }) => document);
-  const paragraphIndentConversion = await analyzeCssSpacing(
+  const paragraphIndentConversion = await analyzeParagraphIndentConversion(
     epub,
     (selector) => selectorMatchesOnlyP(selector, documents),
     (selector) => selectorMatchesAnyP(selector, documents),
