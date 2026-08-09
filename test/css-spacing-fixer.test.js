@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { analyzeCssText } = require("../src/css-spacing-fixer.js");
+const { mkdtemp, rm } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const { Epub } = require("@smoores/epub");
+const { analyzeCssText, analyzeCssSpacing } = require("../src/css-spacing-fixer.js");
 
 const alwaysEligible = () => true;
 const neverEligible = () => false;
@@ -64,4 +69,88 @@ test("analyzeCssText fixes every eligible rule and reports the first one as the 
   assert.match(patchedText, /\.b \{ margin-top: 0; margin-bottom: 1em; \}/);
   assert.equal(example.before.prefix.includes(".a"), true);
   assert.equal(example.after.prefix.includes(".a"), true);
+});
+
+async function createCssFixtureEpub(dir, cssText) {
+  const epub = await Epub.create({
+    title: "Fixture",
+    language: new Intl.Locale("fr-FR"),
+    identifier: randomUUID(),
+  });
+  await epub.addManifestItem(
+    { id: "style", href: "Styles/style.css", mediaType: "text/css" },
+    cssText,
+    "utf-8",
+  );
+  const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <body>
+    <p class="calibre1">Un paragraphe.</p>
+  </body>
+</html>`;
+  await epub.addManifestItem(
+    { id: "chapter-1", href: "XHTML/chapter-1.xhtml", mediaType: "application/xhtml+xml" },
+    xhtml,
+    "utf-8",
+  );
+  await epub.addSpineItem("chapter-1");
+  const fixturePath = path.join(dir, "fixture.epub");
+  await epub.writeToFile(fixturePath);
+  await epub.close();
+  return fixturePath;
+}
+
+test("analyzeCssSpacing fixes eligible CSS rules read from the epub manifest", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-top: 1em; margin-bottom: 1em; }",
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeCssSpacing(epub, () => true);
+
+  assert.equal(result.count, 1);
+  assert.equal(result.replacements.length, 1);
+  assert.equal(result.replacements[0].id, "style");
+  assert.match(result.replacements[0].text, /margin-top: 0/);
+  assert.ok(result.example);
+});
+
+test("analyzeCssSpacing reports no fixes when the CSS has no doubled-spacing rule", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-top: 0; margin-bottom: 1em; }",
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeCssSpacing(epub, () => true);
+
+  assert.equal(result.count, 0);
+  assert.deepEqual(result.replacements, []);
+  assert.equal(result.example, null);
+});
+
+test("analyzeCssSpacing skips rules the eligibility callback rejects", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-css-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createCssFixtureEpub(
+    dir,
+    ".calibre1 { margin-top: 1em; margin-bottom: 1em; }",
+  );
+  const epub = await Epub.from(fixturePath);
+  t.after(() => epub.close());
+
+  const result = await analyzeCssSpacing(epub, () => false);
+
+  assert.equal(result.count, 0);
+  assert.deepEqual(result.replacements, []);
 });

@@ -2,6 +2,8 @@
 
 const { extractSnippet } = require("./typo-formatter.js");
 
+const CSS_MEDIA_TYPE = "text/css";
+
 // Resolves the CSS `margin` shorthand's 1-4 space-separated tokens into
 // explicit top/right/bottom/left values, per the CSS spec's shorthand
 // expansion rules.
@@ -157,4 +159,30 @@ function analyzeCssText(cssText, isSelectorEligible) {
   return { patchedText, count: fixes.length, example: extractSnippet(before, after) };
 }
 
-module.exports = { analyzeCssText };
+// Reads every text/css manifest item from `epub`, fixes doubled-spacing
+// rules in each, and returns the replacements to write back plus the
+// aggregate count/example for the CLI's dry-run report.
+async function analyzeCssSpacing(epub, isSelectorEligible) {
+  const manifest = await epub.getManifest();
+  const cssItems = Object.values(manifest).filter(
+    (item) => item.mediaType === CSS_MEDIA_TYPE,
+  );
+
+  const replacements = [];
+  let count = 0;
+  let example = null;
+
+  for (const item of cssItems) {
+    const cssText = await epub.readItemContents(item.id, "utf-8");
+    const result = analyzeCssText(cssText, isSelectorEligible);
+    if (result.count === 0) continue;
+
+    replacements.push({ id: item.id, text: result.patchedText });
+    count += result.count;
+    if (!example) example = result.example;
+  }
+
+  return { replacements, count, example };
+}
+
+module.exports = { analyzeCssText, analyzeCssSpacing };
