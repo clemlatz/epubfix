@@ -189,4 +189,10 @@ function formatTypography(text) {
   return formatWithCounts(text).text;
 }
 
-module.exports = { formatTypography, formatWithCounts, labelForRule, RULE_LABELS };
+module.exports = {
+  formatTypography,
+  formatWithCounts,
+  labelForRule,
+  RULE_LABELS,
+  extractSnippet,
+};
