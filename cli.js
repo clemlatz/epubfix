@@ -5,6 +5,7 @@ const { parseArgs } = require("node:util");
 const readline = require("node:readline");
 const path = require("node:path");
 const { analyzeEpub, applyAndSave } = require("./src/epub-processor.js");
+const { labelForRule } = require("./src/typo-formatter.js");
 
 function resolveOutputPath(inputPath, outputArg) {
   if (outputArg) return outputArg;
@@ -61,7 +62,7 @@ async function main(argv) {
 
     console.log("Corrections found:");
     for (const [rule, count] of ruleEntries) {
-      console.log(`  ${rule}: ${count}`);
+      console.log(`  ${labelForRule(rule)}: ${count}`);
     }
 
     const confirmed = await confirm(

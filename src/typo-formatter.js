@@ -54,8 +54,67 @@ function formatWithCounts(text) {
   return { text: current, counts };
 }
 
+// Human-readable French labels for each rule name, shown in the CLI's
+// dry-run summary instead of the raw Grammalecte/internal identifiers.
+const RULE_LABELS = {
+  ts_units: "Espacement des unités",
+  between_words: "Espaces multiples entre les mots",
+  before_punctuation: "Espace avant la ponctuation",
+  within_parenthesis: "Espaces à l'intérieur des parenthèses",
+  within_square_brackets: "Espaces à l'intérieur des crochets",
+  within_quotation_marks: "Espaces à l'intérieur des guillemets",
+  nbsp_before_punctuation: "Espace insécable avant : ; ? !",
+  nbsp_within_quotation_marks: "Espace insécable après « et avant »",
+  nbsp_within_numbers: "Espace insécable dans les nombres",
+  nnbsp_before_punctuation: "Espace fine insécable avant : ; ? !",
+  nnbsp_within_quotation_marks: "Espace fine insécable dans les guillemets",
+  nnbsp_within_numbers: "Espace fine insécable dans les nombres",
+  nbsp_titles: "Espace insécable dans les titres de civilité",
+  nbsp_before_symbol: "Espace insécable avant un symbole",
+  nbsp_before_units: "Espace insécable avant une unité",
+  nbsp_repair: "Réparation des espaces insécables",
+  add_space_after_punctuation: "Espace manquant après la ponctuation",
+  add_space_around_hyphens: "Espace autour des tirets",
+  add_space_repair: "Réparation des espaces manquants",
+  erase_non_breaking_hyphens: "Suppression des tirets insécables",
+  ts_apostrophe: "Apostrophe typographique",
+  ts_ellipsis: "Points de suspension",
+  ts_n_dash_middle: "Tiret demi-cadratin en milieu de phrase",
+  ts_m_dash_middle: "Tiret cadratin en milieu de phrase",
+  ts_n_dash_start: "Tiret demi-cadratin en début de phrase",
+  ts_m_dash_start: "Tiret cadratin en début de phrase",
+  ts_quotation_marks: "Guillemets typographiques",
+  ts_spell: "Corrections orthotypographiques",
+  ts_ligature_ffi_do: "Ligature ffi",
+  ts_ligature_ffl_do: "Ligature ffl",
+  ts_ligature_fi_do: "Ligature fi",
+  ts_ligature_fl_do: "Ligature fl",
+  ts_ligature_ff_do: "Ligature ff",
+  ts_ligature_ft_do: "Ligature ft",
+  ts_ligature_st_do: "Ligature st",
+  ts_ligature_fi_undo: "Suppression de la ligature fi",
+  ts_ligature_fl_undo: "Suppression de la ligature fl",
+  ts_ligature_ff_undo: "Suppression de la ligature ff",
+  ts_ligature_ffi_undo: "Suppression de la ligature ffi",
+  ts_ligature_ffl_undo: "Suppression de la ligature ffl",
+  ts_ligature_ft_undo: "Suppression de la ligature ft",
+  ts_ligature_st_undo: "Suppression de la ligature st",
+  ordinals_exponant: "Ordinaux en exposant",
+  ordinals_no_exponant: "Ordinaux sans exposant",
+  etc: "Abréviation « etc. »",
+  missing_hyphens: "Trait d'union manquant",
+  ma_word: "Correction de mot composé",
+  ma_1letter_lowercase: "Lettre isolée en minuscule",
+  ma_1letter_uppercase: "Lettre isolée en majuscule",
+  nbsp_glued_punctuation: "Espace insécable avant une ponctuation collée",
+};
+
+function labelForRule(ruleName) {
+  return RULE_LABELS[ruleName] || ruleName;
+}
+
 function formatTypography(text) {
   return formatWithCounts(text).text;
 }
 
-module.exports = { formatTypography, formatWithCounts };
+module.exports = { formatTypography, formatWithCounts, labelForRule, RULE_LABELS };
