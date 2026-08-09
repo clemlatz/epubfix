@@ -74,9 +74,10 @@ function scanTopLevelRules(cssText) {
 
 // Scans a rule body's declarations in source order and tracks which
 // declaration currently determines the effective margin-top and
-// margin-bottom: later declarations override earlier ones for the sides
-// they touch, matching CSS's own cascade behaviour within a single rule.
-// A `margin` shorthand whose value contains a function call (e.g.
+// margin-bottom, plus the value span of a local text-indent declaration if
+// one exists: later declarations override earlier ones for the sides they
+// touch, matching CSS's own cascade behaviour within a single rule. A
+// `margin` shorthand whose value contains a function call (e.g.
 // `calc(...)`, `var(...)`) can't be safely split on whitespace - the
 // resulting record is marked `unsafe: true` instead of being tokenized, so
 // computeBodyPatch can refuse to touch the rule rather than emit corrupted
@@ -86,6 +87,7 @@ function computeEffectiveMargins(body) {
   const declRe = /([a-zA-Z-]+)\s*:\s*([^;]+)/gd;
   let top = null;
   let bottom = null;
+  let textIndent = null;
 
   for (const match of body.matchAll(declRe)) {
     const property = match[1].trim().toLowerCase();
@@ -106,81 +108,147 @@ function computeEffectiveMargins(body) {
       const shared = { owner: "shorthand", resolved, unsafe, important, ...span };
       top = { value: unsafe ? null : resolved.top, ...shared };
       bottom = { value: unsafe ? null : resolved.bottom, ...shared };
+    } else if (property === "text-indent") {
+      textIndent = { spanStart: valueStart, spanEnd: valueEnd };
     }
   }
 
-  return { top, bottom };
+  return { top, bottom, textIndent };
 }
 
-// Given a rule body, returns the patch needed to zero out margin-top when
-// both margin-top and margin-bottom are non-zero, or null if the rule
-// isn't a doubled-spacing candidate (including when a `margin` shorthand
-// involved is unsafe to tokenize - see computeEffectiveMargins).
+// Given a rule body, returns the list of value-span patches needed to
+// convert it to the "classic indent" paragraph style: margin-top and
+// margin-bottom both zeroed, text-indent set to INDENT_VALUE. Returns null
+// when there's nothing to convert (both margins already zero, or a
+// `margin` shorthand involved is unsafe to tokenize - see
+// computeEffectiveMargins).
+//
+// For a `margin` shorthand, one patch replaces the whole declaration with
+// four expanded longhands plus text-indent (unless text-indent already
+// has a local declaration, in which case a second patch overwrites just
+// its value instead of adding a duplicate).
+//
+// For longhand declarations, each existing declaration (margin-top and/or
+// margin-bottom) gets its value patched to "0"; whichever of the two comes
+// LAST in source order also gets the missing side (if any) and text-indent
+// appended right after its own value, inline in the same patch - so no
+// patch ever spans past its own declaration's boundaries. A local
+// text-indent declaration, if present, gets its own separate patch instead
+// of being duplicated inline.
+const INDENT_VALUE = "1.5em";
+
 function computeBodyPatch(body) {
-  const { top, bottom } = computeEffectiveMargins(body);
-  if (!top || !bottom) return null;
-  if ((top.owner === "shorthand" && top.unsafe) || (bottom.owner === "shorthand" && bottom.unsafe)) {
-    return null;
-  }
-  if (isZeroLength(top.value) || isZeroLength(bottom.value)) return null;
+  const { top, bottom, textIndent } = computeEffectiveMargins(body);
+  if (!top && !bottom) return null;
 
-  if (top.owner === "longhand") {
-    const replacement = top.important ? "0 !important" : "0";
-    return { spanStart: top.spanStart, spanEnd: top.spanEnd, replacement };
+  const unsafe =
+    (top && top.owner === "shorthand" && top.unsafe) ||
+    (bottom && bottom.owner === "shorthand" && bottom.unsafe);
+  if (unsafe) return null;
+
+  const topIsZero = !top || isZeroLength(top.value);
+  const bottomIsZero = !bottom || isZeroLength(bottom.value);
+  if (topIsZero && bottomIsZero) return null;
+
+  const important = (top || bottom).important;
+  const flag = important ? " !important" : "";
+
+  if (top && bottom && top.owner === "shorthand") {
+    const { right, left } = top.resolved;
+    const indentDecl = textIndent ? "" : `; text-indent: ${INDENT_VALUE}`;
+    const replacement =
+      `margin-top: 0${flag}; margin-right: ${right}${flag}; ` +
+      `margin-bottom: 0${flag}; margin-left: ${left}${flag}${indentDecl};`;
+    // Fold an already-present trailing ";" into the replaced span too, so
+    // appending our own ";" above never produces a double ";;".
+    const spanEnd = body[top.spanEnd] === ";" ? top.spanEnd + 1 : top.spanEnd;
+    const patches = [{ spanStart: top.spanStart, spanEnd, replacement }];
+    if (textIndent) {
+      patches.push({ spanStart: textIndent.spanStart, spanEnd: textIndent.spanEnd, replacement: INDENT_VALUE });
+    }
+    return patches;
   }
 
-  const { right, bottom: shorthandBottom, left } = top.resolved;
-  const flag = top.important ? " !important" : "";
-  const replacement =
-    `margin-top: 0${flag}; margin-right: ${right}${flag}; ` +
-    `margin-bottom: ${shorthandBottom}${flag}; margin-left: ${left}${flag}`;
-  return { spanStart: top.spanStart, spanEnd: top.spanEnd, replacement };
+  const patches = [];
+  if (top) patches.push({ side: "top", spanStart: top.spanStart, spanEnd: top.spanEnd });
+  if (bottom) patches.push({ side: "bottom", spanStart: bottom.spanStart, spanEnd: bottom.spanEnd });
+  patches.sort((a, b) => a.spanStart - b.spanStart);
+  for (const patch of patches) patch.replacement = `0${flag}`;
+
+  const last = patches[patches.length - 1];
+  const missingSide = top && bottom ? null : top ? "bottom" : "top";
+  if (missingSide) last.replacement += `; margin-${missingSide}: 0${flag}`;
+  if (!textIndent) last.replacement += `; text-indent: ${INDENT_VALUE}`;
+  last.replacement += ";";
+  // If the original declaration already had a trailing ";" right after its
+  // value, fold it into the patched span too, so appending our own ";"
+  // above never produces a double ";;".
+  last.spanEnd = body[last.spanEnd] === ";" ? last.spanEnd + 1 : last.spanEnd;
+
+  if (textIndent) {
+    patches.push({ spanStart: textIndent.spanStart, spanEnd: textIndent.spanEnd, replacement: INDENT_VALUE });
+  }
+
+  return patches.map(({ spanStart, spanEnd, replacement }) => ({ spanStart, spanEnd, replacement }));
 }
 
-// Analyzes one CSS file's text for paragraph-spacing fixes. `isSelectorEligible`
-// is called with a rule's selector text and must return true only when every
-// element that selector matches, across the whole book, is a <p> (see
-// css-selector-scope.js). Returns the patched text (identical to the input
-// when nothing was fixed), a count of rules fixed, and a before/after
-// example of the first fixed rule for the CLI's dry-run report.
-function analyzeCssText(cssText, isSelectorEligible) {
-  const fixes = [];
+// Analyzes one CSS file's text for paragraph-indent-style conversion
+// candidates. `isSelectorEligible` is called with a rule's selector text
+// and must return true only when every element that selector matches,
+// across the whole book, is a <p> (see css-selector-scope.js). Returns the
+// patched text (identical to the input when nothing was fixed), a count of
+// rules converted, and a before/after example of the first converted rule
+// for the CLI's dry-run report.
+function analyzeParagraphIndentCandidates(cssText, isSelectorEligible) {
+  const ruleFixes = [];
 
   for (const rule of scanTopLevelRules(cssText)) {
     if (rule.isAtRule) continue;
 
     const body = cssText.slice(rule.bodyStart, rule.bodyEnd);
-    const patch = computeBodyPatch(body);
-    if (!patch) continue;
+    const patches = computeBodyPatch(body);
+    if (!patches) continue;
     if (!isSelectorEligible(rule.selector)) continue;
 
-    fixes.push({
+    ruleFixes.push({
       ruleStart: rule.ruleStart,
       ruleEnd: rule.ruleEnd,
-      spanStart: rule.bodyStart + patch.spanStart,
-      spanEnd: rule.bodyStart + patch.spanEnd,
-      replacement: patch.replacement,
+      patches: patches.map((p) => ({
+        spanStart: rule.bodyStart + p.spanStart,
+        spanEnd: rule.bodyStart + p.spanEnd,
+        replacement: p.replacement,
+      })),
     });
   }
 
-  if (fixes.length === 0) {
+  if (ruleFixes.length === 0) {
     return { patchedText: cssText, count: 0, example: null };
   }
 
-  const first = fixes[0];
+  const first = ruleFixes[0];
   const before = cssText.slice(first.ruleStart, first.ruleEnd).trim();
-  const delta = first.replacement.length - (first.spanEnd - first.spanStart);
+
+  const allPatches = ruleFixes
+    .flatMap((fix) => fix.patches)
+    .sort((a, b) => b.spanStart - a.spanStart);
 
   let patchedText = cssText;
-  for (let i = fixes.length - 1; i >= 0; i--) {
-    const fix = fixes[i];
+  for (const patch of allPatches) {
     patchedText =
-      patchedText.slice(0, fix.spanStart) + fix.replacement + patchedText.slice(fix.spanEnd);
+      patchedText.slice(0, patch.spanStart) + patch.replacement + patchedText.slice(patch.spanEnd);
   }
 
-  const after = patchedText.slice(first.ruleStart, first.ruleEnd + delta).trim();
+  const firstRuleDelta = first.patches.reduce(
+    (sum, p) => sum + (p.replacement.length - (p.spanEnd - p.spanStart)),
+    0,
+  );
+  const after = patchedText.slice(first.ruleStart, first.ruleEnd + firstRuleDelta).trim();
 
-  return { patchedText, count: fixes.length, example: extractSnippet(before, after) };
+  return {
+    patchedText,
+    count: ruleFixes.length,
+    example: extractSnippet(before, after),
+  };
 }
 
 // Reads every text/css manifest item from `epub`, fixes doubled-spacing
@@ -198,7 +266,7 @@ async function analyzeCssSpacing(epub, isSelectorEligible) {
 
   for (const item of cssItems) {
     const cssText = await epub.readItemContents(item.id, "utf-8");
-    const result = analyzeCssText(cssText, isSelectorEligible);
+    const result = analyzeParagraphIndentCandidates(cssText, isSelectorEligible);
     if (result.count === 0) continue;
 
     replacements.push({ id: item.id, text: result.patchedText });
@@ -209,4 +277,4 @@ async function analyzeCssSpacing(epub, isSelectorEligible) {
   return { replacements, count, example };
 }
 
-module.exports = { analyzeCssText, analyzeCssSpacing };
+module.exports = { analyzeParagraphIndentCandidates, analyzeCssSpacing };
