@@ -1,41 +1,46 @@
-import epubProcessor from "../src/epub-processor.js";
+import { createApp } from "petite-vue";
+import epubProcessorModule from "../src/epub-processor.js";
+import typoFormatterModule from "../src/typo-formatter.js";
+import snippetFormatterModule from "../src/snippet-formatter.js";
 
-const { analyzeEpub } = epubProcessor;
+const { analyzeEpub } = epubProcessorModule;
+const { labelForRule } = typoFormatterModule;
+const { visualizeSnippetPart } = snippetFormatterModule;
 
-const input = document.getElementById("epub-input");
+// Kept OUTSIDE the petite-vue reactive state on purpose: `analysis.epub`
+// wraps zip.js readers/writers and internal mutexes. Vue's reactivity
+// recursively wraps state in a Proxy, which can silently break third-party
+// class instances that weren't designed to be proxied.
+let analysis = null;
+let currentFileName = "";
 
-input.addEventListener("change", async () => {
-  const file = input.files[0];
-  if (!file) return;
+function buildRuleViews(totalCounts, examples) {
+  return Object.entries(totalCounts).map(([rule, count]) => {
+    const example = examples[rule];
+    return {
+      key: rule,
+      label: labelForRule(rule),
+      count,
+      before: example ? visualizeSnippetPart(example.before) : null,
+      after: example ? visualizeSnippetPart(example.after) : null,
+    };
+  });
+}
 
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
+function buildParagraphView(paragraphIndentConversion) {
+  if (!paragraphIndentConversion.eligible) return null;
+  return {
+    count: paragraphIndentConversion.count,
+    before: paragraphIndentConversion.example
+      ? visualizeSnippetPart(paragraphIndentConversion.example.before)
+      : null,
+    after: paragraphIndentConversion.example
+      ? visualizeSnippetPart(paragraphIndentConversion.example.after)
+      : null,
+  };
+}
 
-  console.log(`Analyse de "${file.name}" (${bytes.length} octets)...`);
-
-  const analysis = await analyzeEpub(bytes);
-  console.log("Corrections trouvées par règle:", analysis.totalCounts);
-
-  const { paragraphIndentConversion } = analysis;
-  if (paragraphIndentConversion.eligible) {
-    console.log(
-      `Conversion d'espacement de paragraphe possible : ${paragraphIndentConversion.count} règle(s) CSS.`,
-      paragraphIndentConversion.example,
-    );
-    const convert = window.confirm(
-      `Ce livre espace ses paragraphes avec une marge, sans retrait de première ligne.\n` +
-        `${paragraphIndentConversion.count} règle(s) CSS pourraient être converties vers le style retrait classique (indentation 1,5 em, sans marge).\n\n` +
-        `Convertir ?`,
-    );
-    if (convert) {
-      analysis.cssReplacements.push(...paragraphIndentConversion.replacements);
-    }
-  }
-
-  await applyAndDownload(analysis, file.name);
-});
-
-async function applyAndDownload(analysis, originalName) {
+async function applyAndDownload() {
   for (const { id, document, replacements } of analysis.perItem) {
     if (replacements.length === 0) continue;
 
@@ -50,14 +55,81 @@ async function applyAndDownload(analysis, originalName) {
   }
 
   const bytes = await analysis.epub.writeToArray();
-  console.log(`EPUB corrigé généré (${bytes.length} octets).`);
-
   const blob = new Blob([bytes], { type: "application/epub+zip" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = originalName.replace(/\.epub$/i, "_fixed.epub");
-  link.textContent = `Télécharger ${link.download}`;
+  link.download = currentFileName.replace(/\.epub$/i, "_fixed.epub");
   document.body.appendChild(link);
   link.click();
+  link.remove();
+  return link.download;
 }
+
+createApp({
+  screen: "idle",
+  rules: [],
+  paragraph: null,
+  convertParagraphs: false,
+  noCorrections: false,
+  resultMessage: "",
+  errorMessage: "",
+
+  async onFileChange(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    currentFileName = file.name;
+    this.screen = "analyzing";
+
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+
+    try {
+      analysis = await analyzeEpub(bytes);
+    } catch (err) {
+      this.errorMessage = `Erreur à l'ouverture du fichier epub : ${err.message}`;
+      this.screen = "error";
+      return;
+    }
+
+    const ruleEntries = Object.entries(analysis.totalCounts);
+    const paragraph = buildParagraphView(analysis.paragraphIndentConversion);
+
+    if (ruleEntries.length === 0 && !paragraph) {
+      this.noCorrections = true;
+      this.resultMessage = "Aucune correction à appliquer.";
+      this.screen = "result";
+      return;
+    }
+
+    this.rules = buildRuleViews(analysis.totalCounts, analysis.examples);
+    this.paragraph = paragraph;
+    this.convertParagraphs = false;
+    this.screen = "summary";
+  },
+
+  async onApply() {
+    if (this.convertParagraphs && this.paragraph) {
+      analysis.cssReplacements.push(
+        ...analysis.paragraphIndentConversion.replacements,
+      );
+    }
+    const downloadedName = await applyAndDownload();
+    this.noCorrections = false;
+    this.resultMessage = `Fichier corrigé téléchargé : ${downloadedName}`;
+    this.screen = "result";
+  },
+
+  onRestart() {
+    this.screen = "idle";
+    this.rules = [];
+    this.paragraph = null;
+    this.convertParagraphs = false;
+    this.noCorrections = false;
+    this.resultMessage = "";
+    this.errorMessage = "";
+    analysis = null;
+    currentFileName = "";
+  },
+}).mount();

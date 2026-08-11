@@ -2,12 +2,99 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <title>epubfix web POC</title>
+    <title>epubfix</title>
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <h1>epubfix web POC</h1>
-    <p>Choisis un fichier .epub. Résultats dans la console (F12).</p>
-    <input type="file" id="epub-input" accept=".epub" />
+    <div v-scope>
+      <h1>epubfix</h1>
+
+      <section v-if="screen === 'idle'">
+        <p>Choisis un fichier .epub à corriger.</p>
+        <input type="file" accept=".epub" @change="onFileChange($event)" />
+      </section>
+
+      <section v-if="screen === 'analyzing'">
+        <p>Analyse en cours...</p>
+      </section>
+
+      <section v-if="screen === 'error'">
+        <p class="error">{{ errorMessage }}</p>
+        <button @click="onRestart">Réessayer</button>
+      </section>
+
+      <section v-if="screen === 'result'">
+        <p>{{ resultMessage }}</p>
+        <button v-if="!noCorrections" @click="onRestart">
+          Corriger un autre fichier
+        </button>
+      </section>
+
+      <section v-if="screen === 'summary'">
+        <h2>Corrections trouvées</h2>
+        <div class="rule" v-for="rule in rules" :key="rule.key">
+          <strong>{{ rule.label }}</strong> : {{ rule.count }}
+          <div class="snippet" v-if="rule.before">
+            <div>
+              avant :
+              <span v-if="rule.before.leadingEllipsis">…</span
+              >{{ rule.before.prefix
+              }}<span class="before">{{ rule.before.changed }}</span
+              >{{ rule.before.suffix
+              }}<span v-if="rule.before.trailingEllipsis">…</span>
+            </div>
+            <div>
+              après :
+              <span v-if="rule.after.leadingEllipsis">…</span
+              >{{ rule.after.prefix
+              }}<span class="after">{{ rule.after.changed }}</span
+              >{{ rule.after.suffix
+              }}<span v-if="rule.after.trailingEllipsis">…</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="paragraph">
+          <h2>Espacement des paragraphes</h2>
+          <p>
+            Ce livre espace ses paragraphes avec une marge, sans retrait de
+            première ligne.
+          </p>
+          <p>
+            {{ paragraph.count }} règle(s) CSS pourraient être converties
+            vers le style retrait classique (indentation 1,5 em, sans
+            marge).
+          </p>
+          <div class="snippet" v-if="paragraph.before">
+            <div>
+              avant :
+              <span v-if="paragraph.before.leadingEllipsis">…</span
+              >{{ paragraph.before.prefix
+              }}<span class="before">{{ paragraph.before.changed }}</span
+              >{{ paragraph.before.suffix
+              }}<span v-if="paragraph.before.trailingEllipsis">…</span>
+            </div>
+            <div>
+              après :
+              <span v-if="paragraph.after.leadingEllipsis">…</span
+              >{{ paragraph.after.prefix
+              }}<span class="after">{{ paragraph.after.changed }}</span
+              >{{ paragraph.after.suffix
+              }}<span v-if="paragraph.after.trailingEllipsis">…</span>
+            </div>
+          </div>
+          <label>
+            <input type="checkbox" v-model="convertParagraphs" />
+            Convertir vers le style retrait classique
+          </label>
+        </div>
+
+        <div class="actions">
+          <button @click="onRestart">Annuler</button>
+          <button @click="onApply">Appliquer et télécharger</button>
+        </div>
+      </section>
+    </div>
     <script type="module" src="/main.js"></script>
   </body>
 </html>
