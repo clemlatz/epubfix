@@ -16,6 +16,22 @@ input.addEventListener("change", async () => {
   const analysis = await analyzeEpub(bytes);
   console.log("Corrections trouvées par règle:", analysis.totalCounts);
 
+  const { paragraphIndentConversion } = analysis;
+  if (paragraphIndentConversion.eligible) {
+    console.log(
+      `Conversion d'espacement de paragraphe possible : ${paragraphIndentConversion.count} règle(s) CSS.`,
+      paragraphIndentConversion.example,
+    );
+    const convert = window.confirm(
+      `Ce livre espace ses paragraphes avec une marge, sans retrait de première ligne.\n` +
+        `${paragraphIndentConversion.count} règle(s) CSS pourraient être converties vers le style retrait classique (indentation 1,5 em, sans marge).\n\n` +
+        `Convertir ?`,
+    );
+    if (convert) {
+      analysis.cssReplacements.push(...paragraphIndentConversion.replacements);
+    }
+  }
+
   await applyAndDownload(analysis, file.name);
 });
 

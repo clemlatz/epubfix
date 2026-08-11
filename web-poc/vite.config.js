@@ -10,7 +10,10 @@ export default defineConfig({
         new URL("./shims/fs-promises.js", import.meta.url),
       ),
       "node:path/posix": fileURLToPath(
-        new URL("./shims/path-posix.js", import.meta.url),
+        new URL("./node_modules/path-browserify/index.js", import.meta.url),
+      ),
+      path: fileURLToPath(
+        new URL("./node_modules/path-browserify/index.js", import.meta.url),
       ),
       "node:crypto": fileURLToPath(
         new URL("./shims/crypto.js", import.meta.url),
