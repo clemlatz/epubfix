@@ -6,6 +6,7 @@ const readline = require("node:readline");
 const path = require("node:path");
 const { analyzeEpub, applyAndSave } = require("./src/epub-processor.js");
 const { labelForRule } = require("./src/typo-formatter.js");
+const { visualizeSnippetPart } = require("./src/snippet-formatter.js");
 
 function resolveOutputPath(inputPath, outputArg) {
   if (outputArg) return outputArg;
@@ -13,13 +14,6 @@ function resolveOutputPath(inputPath, outputArg) {
   const ext = path.extname(normalized);
   const base = normalized.slice(0, normalized.length - ext.length);
   return `${base}_fixed${ext}`;
-}
-
-// Non-breaking spaces are invisible in a terminal, which would make
-// before/after examples for nbsp-related rules look identical. Render them
-// with a visible marker instead.
-function visualizeSpaces(str) {
-  return str.replace(/ /g, "‿").replace(/ /g, "‸");
 }
 
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -30,12 +24,11 @@ function paint(str, colorCode) {
 }
 
 function formatSnippet(part, colorCode) {
-  const prefix = visualizeSpaces(part.prefix);
-  const changed = paint(visualizeSpaces(part.changed), colorCode);
-  const suffix = visualizeSpaces(part.suffix);
-  const leading = part.leadingEllipsis ? "…" : "";
-  const trailing = part.trailingEllipsis ? "…" : "";
-  return `${leading}${prefix}${changed}${suffix}${trailing}`;
+  const { prefix, changed, suffix, leadingEllipsis, trailingEllipsis } =
+    visualizeSnippetPart(part);
+  const leading = leadingEllipsis ? "…" : "";
+  const trailing = trailingEllipsis ? "…" : "";
+  return `${leading}${prefix}${paint(changed, colorCode)}${suffix}${trailing}`;
 }
 
 // A single readline interface (and a single async iterator over its lines)
