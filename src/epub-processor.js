@@ -9,8 +9,29 @@ const { selectorMatchesOnlyP, selectorMatchesAnyP } = require("./css-selector-sc
 
 const XHTML_MEDIA_TYPE = "application/xhtml+xml";
 
+function safeDecode(href) {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+
+// Manifest hrefs are URLs (e.g. "a%2Cb.html"), but the underlying library looks
+// them up verbatim as zip entry names. Fall back to the decoded form when the
+// raw one matches no entry.
+function decodeManifestHrefs(epub) {
+  const resolveHref = epub.resolveHref.bind(epub);
+  epub.resolveHref = (from, href) => {
+    const raw = resolveHref(from, href);
+    if (epub.getEntry(raw)) return raw;
+    return resolveHref(from, safeDecode(href));
+  };
+}
+
 async function analyzeEpub(inputPath) {
   const epub = await Epub.from(inputPath);
+  decodeManifestHrefs(epub);
   const spineItems = await epub.getSpineItems();
   const totalCounts = {};
   const examples = {};
