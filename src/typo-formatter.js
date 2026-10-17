@@ -37,6 +37,22 @@ function repairGluedPunctuation(text) {
   return [next, count];
 }
 
+// Grammalecte's ordinal rules match Roman numerals followed by "è" with a
+// trailing `\b`, but JS word boundaries don't treat accented letters as word
+// characters: in "Lève-toi" the `\b` falls between "è" and "v", so "Lè" is
+// read as the ordinal "Ve/Le" and the accent is dropped ("Leve-toi"). The
+// accent is masked while the ordinal rules run whenever a letter follows it.
+const ORDINAL_RULES = new Set(["ordinals_exponant", "ordinals_no_exponant"]);
+const ROMAN_ACCENT_PREFIX_RE = /\b([XVICL]+)è(?=[a-zA-Zà-ÿ])/g;
+const ACCENT_MASK = "\uE000";
+
+function applyRule(text, ruleName) {
+  if (!ORDINAL_RULES.has(ruleName)) return formatter.formatTextRuleCount(text, ruleName);
+  const masked = text.replace(ROMAN_ACCENT_PREFIX_RE, `$1${ACCENT_MASK}`);
+  const [next, count] = formatter.formatTextRuleCount(masked, ruleName);
+  return [next.replaceAll(ACCENT_MASK, "è"), count];
+}
+
 // Builds a short "before / after" snippet around the first spot where
 // oldText and newText diverge, so a rule's effect can be shown to the user
 // without dumping the whole (possibly paragraph-long) text node. A rule can
@@ -112,7 +128,7 @@ function formatWithCounts(text) {
   const examples = {};
   for (const [ruleName, enabled] of formatter.getDefaultOptions()) {
     if (!enabled || EXCLUDED_RULES.has(ruleName)) continue;
-    const [next, count] = formatter.formatTextRuleCount(current, ruleName);
+    const [next, count] = applyRule(current, ruleName);
     if (count > 0) {
       counts[ruleName] = count;
       examples[ruleName] = extractSnippet(current, next);

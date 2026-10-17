@@ -75,3 +75,12 @@ test("formatWithCounts does not strip leading/trailing whitespace (start_of_para
   assert.ok(!Object.prototype.hasOwnProperty.call(counts, "start_of_paragraph"));
   assert.ok(!Object.prototype.hasOwnProperty.call(counts, "end_of_paragraph"));
 });
+
+test("formatTypography keeps the accent of words starting with a Roman-numeral letter followed by è", () => {
+  assert.equal(formatTypography("Lève-toi, dit Avery"), "Lève-toi, dit Avery");
+  assert.equal(formatTypography("Les Cèdres et les Vèpres"), "Les Cèdres et les Vèpres");
+});
+
+test("formatTypography still strips the superscript from ordinals", () => {
+  assert.equal(formatTypography("le 5ème étage"), "le 5e étage");
+});
