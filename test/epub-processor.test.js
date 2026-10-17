@@ -212,3 +212,54 @@ test("analyzeEpub is not eligible for conversion when the book already has a tex
   assert.deepEqual(analysis.paragraphIndentConversion.replacements, []);
 });
 
+
+// Manifest hrefs are URLs, whereas zip entries keep the literal file name:
+// the manifest says "chap%2C1.xhtml" while the entry is named "chap,1.xhtml".
+async function createFixtureEpubWithEncodedHref(dir) {
+  const epub = await Epub.create({
+    title: "Fixture",
+    language: new Intl.Locale("fr-FR"),
+    identifier: randomUUID(),
+  });
+  const manifestItem = {
+    id: "chapter-1",
+    href: "XHTML/chap,1.xhtml",
+    mediaType: "application/xhtml+xml",
+  };
+  await epub.addManifestItem(manifestItem, CHAPTER_XHTML, "utf-8");
+  await epub.addSpineItem(manifestItem.id);
+
+  const plainPath = path.join(dir, "plain-href.epub");
+  await epub.writeToFile(plainPath);
+  await epub.close();
+
+  // The library serializes hrefs verbatim, so encode the one in the OPF by hand.
+  const reopened = await Epub.from(plainPath);
+  const rootfile = await reopened.getRootfile();
+  const opf = await reopened.getFileData(rootfile, "utf-8");
+  reopened.writeEntryContents(rootfile, opf.replace("chap,1", "chap%2C1"), "utf-8");
+  const fixturePath = path.join(dir, "encoded-href.epub");
+  await reopened.writeToFile(fixturePath);
+  await reopened.close();
+  return fixturePath;
+}
+
+test("analyzeEpub and applyAndSave handle manifest hrefs that are percent-encoded", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "epubfix-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fixturePath = await createFixtureEpubWithEncodedHref(dir);
+  const analysis = await analyzeEpub(fixturePath);
+  assert.equal(analysis.totalCounts.ts_quotation_marks, 1);
+
+  const outputPath = path.join(dir, "encoded-href_fixed.epub");
+  await applyAndSave(analysis, outputPath);
+  await analysis.epub.close();
+
+  const reopened = await Epub.from(outputPath);
+  const rootfile = await reopened.getRootfile();
+  const entryPath = reopened.resolveHref(rootfile, "XHTML/chap,1.xhtml");
+  const xhtml = await reopened.getFileData(entryPath, "utf-8");
+  await reopened.close();
+  assert.match(xhtml, /“bonjour”/);
+});
